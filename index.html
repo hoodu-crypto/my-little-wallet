@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff6f8">
+  <title>今天花了多少？</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="#home" aria-label="回到记账首页">MY <span>DAILY</span> NOTE</a>
+    <div class="sync-status" id="syncStatus" aria-live="polite">本机保存</div>
+    <button class="header-button" id="accountButton" type="button">登录并开启同步</button>
+  </header>
+
+  <main id="home">
+    <section class="entry-section" id="entry" aria-label="记录一笔支出">
+      <form class="entry-card" id="expenseForm">
+        <div class="entry-topline">
+          <div>
+            <p class="section-kicker">MY DAILY NOTE</p>
+            <h1>记下一笔</h1>
+          </div>
+          <span class="entry-date-hint" id="todayHint"></span>
+        </div>
+
+        <div class="form-top-grid">
+          <label class="field amount-field">
+            <span>花费金额</span>
+            <div class="amount-input-wrap">
+              <div class="currency-switch" role="group" aria-label="选择记账币种">
+                <button class="currency-choice selected" id="krwChoice" type="button" aria-pressed="true">韩元</button>
+                <button class="currency-choice" id="cnyChoice" type="button" aria-pressed="false">人民币</button>
+              </div>
+              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="输入金额" required>
+            </div>
+          </label>
+          <label class="field">
+            <span>日期</span>
+            <div class="date-picker" id="datePicker">
+              <input id="date" name="date" type="hidden">
+              <button class="date-picker-trigger" id="datePickerTrigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span id="selectedDateLabel"></span>
+                <span class="date-trigger-label">选择日期</span>
+              </button>
+              <div class="calendar-popover" id="calendarPopover" role="dialog" aria-label="选择日期" hidden>
+                <div class="calendar-header">
+                  <button class="calendar-nav" id="previousMonth" type="button">上月</button>
+                  <strong id="calendarMonthLabel"></strong>
+                  <button class="calendar-nav" id="nextMonth" type="button">下月</button>
+                </div>
+                <div class="calendar-weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+                <div class="calendar-days" id="calendarDays"></div>
+                <div class="calendar-footer">
+                  <button class="calendar-text-button" id="calendarToday" type="button">今天</button>
+                  <button class="calendar-done" id="calendarDone" type="button">完成</button>
+                </div>
+              </div>
+            </div>
+          </label>
+          <label class="field note-field">
+            <span>备注（可选）</span>
+            <input id="note" name="note" type="text" maxlength="50" placeholder="例如：午餐、买了文具">
+          </label>
+        </div>
+
+        <div class="category-field">
+          <span class="field-label">选择类别</span>
+          <div class="category-picker" id="categoryPicker" role="group" aria-label="支出类别"></div>
+        </div>
+
+        <div class="form-actions">
+          <p id="formMessage" aria-live="polite"></p>
+          <button class="btn btn-primary" type="submit">保存这笔支出</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="overview-section" aria-label="支出概览">
+      <div class="overview-cards">
+        <button class="overview-card today-card" id="openTodayDetails" type="button" aria-haspopup="dialog">
+          <span class="overview-label">今天花了</span>
+          <strong id="todayKrwTotal">₩0</strong>
+          <span class="overview-caption" id="todayCount">0 笔记录</span>
+        </button>
+        <button class="overview-card month-card" id="openMonthDetails" type="button" aria-haspopup="dialog">
+          <span class="overview-label">本月花了</span>
+          <strong id="monthKrwTotal">₩0</strong>
+          <span class="overview-caption"><span id="currentMonthLabel"></span> · 查看本月明细</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <dialog class="app-dialog" id="todayDialog" aria-labelledby="todayDialogTitle">
+    <div class="dialog-heading"><div><p class="section-kicker">TODAY DETAILS</p><h2 id="todayDialogTitle">今日支出</h2></div><button class="dialog-close" data-close="todayDialog" type="button" aria-label="关闭">关闭</button></div>
+    <div class="month-breakdown" id="todayBreakdown"></div>
+    <div class="dialog-list-heading"><h3>今日记录</h3></div>
+    <div class="history-list" id="todayHistoryList"></div>
+  </dialog>
+
+  <dialog class="app-dialog" id="monthDialog" aria-labelledby="monthDialogTitle">
+    <div class="dialog-heading"><div><p class="section-kicker">MONTHLY DETAILS</p><h2 id="monthDialogTitle">本月支出</h2></div><button class="dialog-close" data-close="monthDialog" type="button" aria-label="关闭">关闭</button></div>
+    <div class="month-breakdown" id="monthBreakdown"></div>
+    <div class="dialog-list-heading"><h3>本月记录</h3><button class="text-button" id="clearRecords" type="button">清空本月记录</button></div>
+    <div class="history-list" id="monthHistoryList"></div>
+  </dialog>
+
+  <dialog class="app-dialog account-dialog" id="accountDialog" aria-label="登录">
+    <div class="account-dialog-top"><button class="dialog-close" data-close="accountDialog" type="button" aria-label="关闭">关闭</button></div>
+    <form id="loginForm" class="login-form">
+      <label class="field"><span>邮箱</span><input id="email" type="email" autocomplete="username" required placeholder="输入 Supabase 邮箱"></label>
+      <label class="field"><span>密码</span><input id="password" type="password" autocomplete="current-password" required placeholder="输入密码"></label>
+      <p id="loginMessage" aria-live="polite"></p>
+      <button class="btn btn-primary" type="submit">登录</button>
+    </form>
+    <button class="text-button signout-button" id="signOutButton" type="button" hidden>退出登录</button>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
