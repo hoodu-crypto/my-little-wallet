@@ -74,21 +74,40 @@ function renderCalendar() {
     button.type = "button";
     button.className = "calendar-day";
     button.textContent = String(date.getDate());
+    button.dataset.date = dateKey;
     button.setAttribute("aria-label", `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`);
     if (date.getMonth() !== month) button.classList.add("outside-month");
     if (dateKey === selectedDate) button.classList.add("selected-day");
     if (dateKey === today) button.classList.add("today-day");
-    button.addEventListener("click", () => {
-      selectedDate = dateKey;
-      dateInput.value = dateKey;
-      visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-      updateDateLabel();
-      renderCalendar();
-      closeCalendar();
-    });
     days.append(button);
   }
 }
+
+function chooseCalendarDate(dateKey) {
+  if (!dateKey) return;
+  selectedDate = dateKey;
+  dateInput.value = dateKey;
+  const pickedDate = dateFromKey(dateKey);
+  visibleMonth = new Date(pickedDate.getFullYear(), pickedDate.getMonth(), 1);
+  updateDateLabel();
+  closeCalendar();
+  renderCalendar();
+}
+
+// Pointer events work consistently for both touch screens and mouse input.
+$("calendarDays").addEventListener("pointerup", (event) => {
+  const dayButton = event.target.closest("button.calendar-day");
+  if (!dayButton) return;
+  event.preventDefault();
+  chooseCalendarDate(dayButton.dataset.date);
+});
+
+// Keep keyboard activation available for users navigating with a keyboard.
+$("calendarDays").addEventListener("click", (event) => {
+  if (event.detail !== 0) return;
+  const dayButton = event.target.closest("button.calendar-day");
+  if (dayButton) chooseCalendarDate(dayButton.dataset.date);
+});
 
 function closeCalendar() {
   $("calendarPopover").hidden = true;
