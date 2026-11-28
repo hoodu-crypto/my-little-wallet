@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="save-toast" id="saveToast" role="status" aria-live="polite"></div>
   <header class="site-header">
     <button class="header-button" id="accountButton" type="button">로그인</button>
   </header>
@@ -106,6 +107,15 @@
       </div>
     </section>
 
+    <section class="category-stat-section" aria-label="카테고리별 누적 지출">
+      <div class="category-stat-heading">
+        <p class="section-kicker">SPENDING BY CATEGORY</p>
+        <h2>가장 많이 쓴 항목</h2>
+        <p class="category-stat-note">전체 누적 기록을 통화별로 집계해요.</p>
+      </div>
+      <div class="category-top-cards" id="categoryTopStats"></div>
+    </section>
+
   </main>
 
   <dialog class="app-dialog" id="todayDialog" aria-labelledby="todayDialogTitle">
@@ -132,6 +142,26 @@
   <dialog class="app-dialog previous-years-dialog" id="previousYearsDialog" aria-labelledby="previousYearsTitle">
     <div class="dialog-heading"><div><p class="section-kicker">지난 기록</p><h2 id="previousYearsTitle">지난 연도 보기</h2></div><button class="dialog-close" data-close="previousYearsDialog" type="button" aria-label="닫기">닫기</button></div>
     <div class="previous-years-list" id="previousYearsList"></div>
+  </dialog>
+
+  <dialog class="app-dialog edit-dialog" id="editExpenseDialog" aria-labelledby="editExpenseTitle">
+    <div class="dialog-heading">
+      <div><p class="section-kicker">기록 수정</p><h2 id="editExpenseTitle">지출 수정</h2></div>
+      <button class="dialog-close" data-close="editExpenseDialog" type="button" aria-label="닫기">닫기</button>
+    </div>
+    <form id="editExpenseForm" class="edit-form">
+      <label class="field"><span>금액</span><input id="editAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+      <label class="field"><span>날짜</span><input id="editDate" type="date" required></label>
+      <label class="field"><span>통화</span>
+        <select id="editCurrency"><option value="KRW">원화</option><option value="CNY">위안</option></select>
+      </label>
+      <label class="field"><span>카테고리</span><select id="editCategory" required></select></label>
+      <label class="field edit-note-field"><span>메모 (선택)</span><input id="editNote" type="text" maxlength="50" placeholder="예: 점심, 문구류"></label>
+      <div class="edit-form-actions">
+        <button class="text-button" data-close="editExpenseDialog" type="button">취소</button>
+        <button class="btn btn-primary" type="submit">수정 저장</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog class="app-dialog account-dialog" id="accountDialog" aria-label="로그인">

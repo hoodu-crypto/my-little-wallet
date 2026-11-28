@@ -32,3 +32,12 @@ export async function uploadCloudExpenses(expenses, userId) {
   if (error) throw error;
 }
 
+export async function deleteCloudExpense(expenseId, userId) {
+  const { error } = await supabase
+    .from("wallet_expenses")
+    .delete()
+    .eq("id", String(expenseId))
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+

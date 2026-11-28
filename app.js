@@ -19,6 +19,11 @@ const LEGACY_CATEGORY_LABELS = {
   "购物": "쇼핑",
   "美妆护理": "뷰티·케어",
   "学习工作": "학업·업무",
+  "医院药物": "병원·약값",
+  "医院和药物": "병원·약값",
+  "医院·药物": "병원·약값",
+  "房租": "월세",
+  "管理费": "관리비",
   "其他": "기타"
 };
 const normalizeCategory = (category) => LEGACY_CATEGORY_LABELS[category] || category || "기타";
@@ -33,6 +38,8 @@ const dateInput = $("date");
 const today = toLocalDate(new Date());
 activeMonthKey = today.slice(0, 7);
 let activeYear = Number(today.slice(0, 4));
+let activeEditId = null;
+let toastTimer = null;
 let selectedDate = today;
 const todayDate = dateFromKey(today);
 let visibleMonth = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
@@ -213,6 +220,42 @@ function renderTotals() {
   $("todayCount").textContent = `원화 기록 ${todayExpenses.length}건`;
 }
 
+function renderCategoryTopStats() {
+  const container = $("categoryTopStats");
+  if (!container) return;
+  container.replaceChildren();
+  ["KRW", "CNY"].forEach((currency) => {
+    const totals = new Map();
+    expenses.filter((item) => (item.currency || "KRW") === currency).forEach((item) => {
+      const category = normalizeCategory(item.category);
+      totals.set(category, (totals.get(category) || 0) + Number(item.amount || 0));
+    });
+    const top = [...totals.entries()].sort((a, b) => b[1] - a[1])[0];
+    const card = document.createElement("article");
+    card.className = `category-top-card ${currency.toLowerCase()}`;
+    const label = document.createElement("span");
+    label.className = "category-top-label";
+    label.textContent = currency === "KRW" ? "원화 최다 지출" : "위안 최다 지출";
+    const category = document.createElement("strong");
+    category.className = "category-top-name";
+    category.textContent = top ? top[0] : "아직 기록 없음";
+    const amount = document.createElement("span");
+    amount.className = "category-top-amount";
+    amount.textContent = top ? formatMoney(top[1], currency) : formatMoney(0, currency);
+    card.append(label, category, amount);
+    container.append(card);
+  });
+}
+
+function showToast(message) {
+  const toast = $("saveToast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+}
+
 function renderMonthDialog(monthKey = activeMonthKey) {
   activeMonthKey = monthKey;
   const monthExpenses = getMonthExpenses(monthKey).slice().sort((a, b) => b.date.localeCompare(a.date) || Number(b.createdAt) - Number(a.createdAt));
@@ -364,10 +407,10 @@ function renderTodayDialog() {
     const value = document.createElement("strong"); value.textContent = amountText;
     card.append(label, value); $("todayBreakdown").append(card);
   });
-  renderHistoryList($("todayHistoryList"), todayExpenses, "오늘은 아직 기록이 없어요.");
+  renderHistoryList($("todayHistoryList"), todayExpenses, "오늘은 아직 기록이 없어요.", { allowManage: true });
 }
 
-function renderHistoryList(list, items, emptyMessage) {
+function renderHistoryList(list, items, emptyMessage, { allowManage = false } = {}) {
   list.replaceChildren();
   if (!items.length) {
     const empty = document.createElement("div");
@@ -388,8 +431,55 @@ function renderHistoryList(list, items, emptyMessage) {
     details.append(meta, note);
     const actions = document.createElement("div"); actions.className = "history-actions";
     const amount = document.createElement("strong"); amount.className = "history-amount"; amount.textContent = `− ${formatMoney(item.amount, item.currency || "KRW")}`;
-    actions.append(amount); row.append(details, actions); list.append(row);
+    actions.append(amount);
+    if (allowManage) {
+      const manage = document.createElement("div"); manage.className = "history-manage-actions";
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "history-action-button"; edit.textContent = "수정";
+      edit.setAttribute("aria-label", "지출 기록 수정");
+      edit.addEventListener("click", () => openEditDialog(item.id));
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "history-action-button delete"; remove.textContent = "삭제";
+      remove.setAttribute("aria-label", "지출 기록 삭제");
+      remove.addEventListener("click", () => deleteTodayExpense(item.id));
+      manage.append(edit, remove);
+      actions.append(manage);
+    }
+    row.append(details, actions); list.append(row);
   });
+}
+
+function openEditDialog(id) {
+  const item = expenses.find((expense) => String(expense.id) === String(id));
+  if (!item) return;
+  activeEditId = String(id);
+  $("editAmount").value = item.amount;
+  $("editDate").value = item.date;
+  $("editCurrency").value = item.currency === "CNY" ? "CNY" : "KRW";
+  const categorySelect = $("editCategory");
+  categorySelect.replaceChildren(...CATEGORIES.map((name) => {
+    const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
+  }));
+  categorySelect.value = normalizeCategory(item.category);
+  $("editNote").value = item.note || "";
+  $("editExpenseDialog").showModal();
+}
+
+async function deleteTodayExpense(id) {
+  if (!window.confirm("이 지출 기록을 삭제할까요?")) return;
+  const index = expenses.findIndex((item) => String(item.id) === String(id) && item.date === today);
+  if (index < 0) return;
+  if (currentUser) {
+    try {
+      await cloudReady;
+      await cloudApi.deleteCloudExpense(id, currentUser.id);
+    } catch (error) {
+      console.error("Cloud delete failed.", error);
+      showToast("삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      return;
+    }
+  }
+  expenses.splice(index, 1);
+  await persist();
+  showToast("삭제했어요.");
 }
 
 function render() {
@@ -397,6 +487,7 @@ function render() {
   renderCategoryPicker();
   renderTodayDialog();
   renderMonthDialog();
+  renderCategoryTopStats();
 }
 
 async function persist() {
@@ -430,7 +521,26 @@ form.addEventListener("submit", async (event) => {
   updateDateLabel();
   renderCalendar();
   $("formMessage").textContent = "지출 내역을 저장했어요.";
+  showToast("저장했어요!");
   $("amount").focus();
+});
+
+$("editExpenseForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const item = expenses.find((expense) => String(expense.id) === activeEditId);
+  const amount = Number($("editAmount").value);
+  const date = $("editDate").value;
+  if (!item || !Number.isFinite(amount) || amount <= 0 || !date) return;
+  item.amount = amount;
+  item.date = date;
+  item.currency = $("editCurrency").value === "CNY" ? "CNY" : "KRW";
+  item.category = $("editCategory").value;
+  item.note = $("editNote").value.trim();
+  item.createdAt = Date.now();
+  await persist();
+  $("editExpenseDialog").close();
+  activeEditId = null;
+  showToast("수정했어요.");
 });
 
 $("openMonthDetails").addEventListener("click", () => {
