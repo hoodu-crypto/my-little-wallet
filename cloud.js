@@ -14,7 +14,7 @@ export async function fetchCloudExpenses(userId) {
   if (error) throw error;
   return (data || []).map((row) => ({
     id: String(row.id), amount: Number(row.amount), date: row.date,
-    note: row.note || "", category: row.category || "其他",
+    note: row.note || "", category: row.category || "기타",
     currency: row.currency === "CNY" ? "CNY" : "KRW",
     createdAt: Number(row.created_at || 0)
   }));
@@ -24,7 +24,7 @@ export async function uploadCloudExpenses(expenses, userId) {
   if (!expenses.length) return;
   const rows = expenses.map((item) => ({
     id: String(item.id), user_id: userId, amount: Number(item.amount),
-    date: item.date, note: item.note || "", category: item.category || "其他",
+    date: item.date, note: item.note || "", category: item.category || "기타",
     currency: item.currency === "CNY" ? "CNY" : "KRW",
     created_at: Number(item.createdAt || Date.now())
   }));
@@ -32,18 +32,3 @@ export async function uploadCloudExpenses(expenses, userId) {
   if (error) throw error;
 }
 
-export async function removeCloudExpenses(ids, userId) {
-  if (!ids.length) return;
-  const { error } = await supabase.from("wallet_expenses").delete().eq("user_id", userId).in("id", ids);
-  if (error) throw error;
-}
-
-export async function clearCloudMonth(monthKey, userId) {
-  const [year, month] = monthKey.split("-").map(Number);
-  const start = `${monthKey}-01`;
-  const nextMonth = new Date(year, month, 1);
-  const end = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}-01`;
-  const { error } = await supabase.from("wallet_expenses").delete()
-    .eq("user_id", userId).gte("date", start).lt("date", end);
-  if (error) throw error;
-}
