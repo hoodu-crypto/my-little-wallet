@@ -1,11 +1,3 @@
-@font-face {
-  font-family: "온글잎 박다현체";
-  src: url("./fonts/%EC%98%A8%EA%B8%80%EC%9E%8E%20%EB%B0%95%EB%8B%A4%ED%98%84%EC%B2%B4.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   --cream: #fff6f8;
   --butter: #d8eaf4;
@@ -16,9 +8,9 @@
   --line: #c1a5aa;
   --muted: #806f62;
   --white: #fffefa;
-  /* 화면 글자 크기 조절: 아래 숫자를 1.4, 1.5처럼 바꾸면 더 커집니다. */
+  /* 调整整体字号时可修改此数值。 */
   --font-scale: 2.5;
-  --ui-font: "온글잎 박다현체", sans-serif;
+  --ui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -31,8 +23,7 @@ a { color: inherit; text-decoration: none; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #c65f8c; outline-offset: 3px; }
 
 .site-header { min-height: 74px; padding: 12px max(5%, calc((100vw - 1120px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--white); border-bottom: 1px solid #f0e5d6; }
-.header-button { min-height: 39px; padding: 9px 16px; border: 1px solid #d9c8b5; border-radius: 40px; background: #fffaf0; color: var(--brown); font-size: calc(11px * var(--font-scale)); font-weight: 700; }
-.header-button:hover { background: var(--butter); }
+.header-brand { color: var(--brown); font-size: calc(13px * var(--font-scale)); font-weight: 800; }
 
 .entry-section { padding: 36px max(6%, calc((100vw - 1060px) / 2)) 31px; background: #f7e2e8; }
 .entry-card { max-width: 1020px; margin: 0 auto; padding: 24px 26px 22px; border: 1.5px solid #a78c7a; border-radius: 25px; background: #fffefa; box-shadow: 6px 7px 0 #755a4720; }
@@ -77,7 +68,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .category-choice:hover { background: var(--blue); transform: translateY(-1px); }
 .category-choice.selected { border-color: var(--brown); background: var(--pink); box-shadow: 2px 3px 0 #4a32271a; }
 .form-actions { margin-top: 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.form-actions p, #loginMessage { min-height: 16px; margin: 0; color: #66784c; font-size: calc(11px * var(--font-scale)); }
+.form-actions p { min-height: 16px; margin: 0; color: #66784c; font-size: calc(11px * var(--font-scale)); }
 .btn { min-height: max(44px, calc(30px * var(--font-scale))); padding: 12px 22px; border: 1.5px solid var(--brown); border-radius: 40px; color: var(--brown); font-size: calc(12px * var(--font-scale)); font-weight: 800; letter-spacing: .025em; box-shadow: 3px 4px 0 #4a32271a; transition: transform .2s, box-shadow .2s, background .2s; }
 .btn:hover { transform: translateY(-2px); box-shadow: 4px 6px 0 #4a32272a; }
 .btn-primary { background: var(--blue); }
@@ -132,7 +123,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .back-to-year { margin: -8px 0 15px; }
 .dialog-heading h2 { grid-column: 1 / -1; min-width: 0; margin: 0; font-size: clamp(18px, 5vw, 28px); line-height: 1.2; white-space: nowrap; }
 .dialog-close { min-width: max-content; min-height: 34px; padding: 7px 12px; border: 1px solid #d9c8b5; border-radius: 30px; background: #fff9ee; color: var(--brown); font-size: calc(10px * var(--font-scale)); white-space: nowrap; }
-.month-breakdown { margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.month-breakdown { margin-bottom: 22px; display: grid; grid-template-columns: 1fr; gap: 10px; }
 .breakdown-card { padding: 14px 16px; display: grid; gap: 10px; border: 1px solid #d9c8b5; border-radius: 15px; background: var(--pink); }
 .breakdown-card.cny { background: var(--blue); }
 .breakdown-card span { color: #806f62; font-size: calc(11px * var(--font-scale)); }
@@ -149,21 +140,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .history-amount { font-size: calc(14px * var(--font-scale)); font-weight: 800; white-space: nowrap; }
 .history-actions { display: flex; flex: 0 0 auto; align-items: center; }
 .empty-state { padding: 22px 14px; border: 1px dashed #d6c5b3; border-radius: 15px; color: #806f62; text-align: center; font-size: calc(12px * var(--font-scale)); }
-.login-form { display: grid; gap: 13px; }
-.login-form .btn { justify-self: start; }
-.account-dialog-top { margin: -5px -5px 4px; display: flex; justify-content: flex-end; }
-.account-dialog .login-form { padding: 5px 2px 2px; }
-.account-dialog .field { gap: 6px; }
-.account-dialog .field input { background: #fff9fa; }
-.signout-button { margin-top: 14px; }
-
 .save-toast { position: fixed; z-index: 2000; top: max(16px, env(safe-area-inset-top)); left: 50%; max-width: calc(100vw - 32px); padding: 12px 20px; border: 1px solid #a78c7a; border-radius: 30px; background: #4a3227; color: #fffefa; font-size: calc(12px * var(--font-scale)); font-weight: 700; text-align: center; box-shadow: 0 5px 18px #30241d30; opacity: 0; pointer-events: none; transform: translate(-50%, -10px); transition: opacity .18s ease, transform .18s ease; }
 .save-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .category-stat-section { padding: 12px max(6%, calc((100vw - 1060px) / 2)) 36px; background: var(--white); }
 .category-stat-heading, .category-top-cards { max-width: 1020px; margin: 0 auto; }
 .category-stat-heading h2 { margin: 7px 0 3px; font-size: calc(20px * var(--font-scale)); }
 .category-stat-note { margin: 0; color: #806f62; font-size: calc(10px * var(--font-scale)); }
-.category-top-cards { margin-top: 15px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.category-top-cards { margin-top: 15px; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .category-top-card { min-width: 0; padding: 16px 18px; display: grid; gap: 7px; border: 1px solid #c8b6a2; border-radius: 17px; background: var(--pink); }
 .category-top-card.cny { background: var(--blue); }
 .category-top-label { color: #806f62; font-size: calc(10px * var(--font-scale)); }
@@ -181,7 +164,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 @media (max-width: 720px) {
   :root { --font-scale: 1.8; }
   .site-header { min-height: 66px; padding: 10px 5%; flex-wrap: wrap; gap: 10px; }
-  .header-button { margin-left: auto; min-height: 35px; padding: 8px 11px; font-size: calc(10px * var(--font-scale)); }
+  .header-brand { font-size: calc(12px * var(--font-scale)); }
   .entry-section { padding: 22px 5% 23px; }
   .entry-card { padding: 17px; border-radius: 19px; }
   .form-top-grid { grid-template-columns: 1fr 1fr; }
