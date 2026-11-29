@@ -6,31 +6,26 @@
   <meta name="theme-color" content="#fff6f8">
   <meta name="description" content="매일의 지출을 간편하게 기록하고, 오늘과 이번 달 지출을 한눈에 확인하는 개인 가계부입니다.">
   <title>오늘 얼마를 썼을까?</title>
-
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ko_KR">
   <meta property="og:site_name" content="오늘 얼마를 썼을까?">
   <meta property="og:title" content="오늘 얼마를 썼을까?">
   <meta property="og:description" content="매일의 지출을 간편하게 기록하고, 이번 달과 올해 내역까지 한눈에 확인해요.">
   <meta property="og:url" content="https://hoodu-crypto.github.io/my-little-wallet/">
-  <meta property="og:image" content="https://hoodu-crypto.github.io/my-little-wallet/image/image/share-preview.jpg">
+  <meta property="og:image" content="https://hoodu-crypto.github.io/my-little-wallet/image/web.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:alt" content="오늘 얼마를 썼을까? 소비 기록 앱 미리보기">
   <meta name="twitter:card" content="summary_large_image">
-
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="지출 기록">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-
-  <link rel="icon" type="image/png" href="./image/home-screen-icon.png?v=2">
-  <link rel="apple-touch-icon" href="./image/home-screen-icon.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="./image/zhupingmu-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./image/zhupingmu-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
   <div class="save-toast" id="saveToast" role="status" aria-live="polite"></div>
-
   <header class="site-header">
     <button class="header-button" id="accountButton" type="button">로그인</button>
   </header>
@@ -42,14 +37,9 @@
           <label class="field amount-field">
             <span>지출 금액</span>
             <div class="amount-input-wrap">
-              <div class="currency-switch" role="group" aria-label="지출 통화 선택">
-                <button class="currency-choice selected" id="krwChoice" type="button" aria-pressed="true">원화</button>
-                <button class="currency-choice" id="cnyChoice" type="button" aria-pressed="false">위안</button>
-              </div>
-              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="금액 입력" required>
+              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="원화 금액 입력" required>
             </div>
           </label>
-
           <div class="field date-field">
             <span>날짜</span>
             <div class="date-picker" id="datePicker">
@@ -58,16 +48,13 @@
                 <span id="selectedDateLabel"></span>
                 <span class="date-trigger-label">날짜 선택</span>
               </button>
-
               <div class="calendar-popover" id="calendarPopover" role="dialog" aria-label="날짜 선택" hidden>
                 <div class="calendar-header">
                   <button class="calendar-nav" id="previousMonth" type="button">이전</button>
                   <strong id="calendarMonthLabel"></strong>
                   <button class="calendar-nav" id="nextMonth" type="button">다음</button>
                 </div>
-                <div class="calendar-weekdays" aria-hidden="true">
-                  <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
-                </div>
+                <div class="calendar-weekdays" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
                 <div class="calendar-days" id="calendarDays"></div>
                 <div class="calendar-footer">
                   <button class="calendar-text-button" id="calendarToday" type="button">오늘</button>
@@ -75,7 +62,6 @@
               </div>
             </div>
           </div>
-
           <label class="field note-field">
             <span>메모 (선택)</span>
             <input id="note" name="note" type="text" maxlength="50" placeholder="예: 점심, 문구류">
@@ -99,58 +85,44 @@
         <button class="overview-card today-card" id="openTodayDetails" type="button" aria-haspopup="dialog">
           <span class="overview-label">오늘 지출</span>
           <strong id="todayKrwTotal">₩0</strong>
-          <span class="overview-caption" id="todayCount">원화 기록 0건</span>
+          <span class="overview-caption" id="todayCount">기록 0건</span>
         </button>
-
         <button class="overview-card month-card" id="openMonthDetails" type="button" aria-haspopup="dialog">
           <span class="overview-label">이번 달 지출</span>
           <strong id="monthKrwTotal">₩0</strong>
           <span class="overview-caption"><span id="currentMonthLabel"></span> · 이번 달 내역 보기</span>
         </button>
-
         <button class="overview-card year-card" id="openYearDetails" type="button" aria-haspopup="dialog">
           <span class="overview-label">올해 지출</span>
           <strong id="yearKrwTotal">₩0</strong>
-          <span class="overview-caption" id="yearCaption">올해 누적 원화 지출</span>
+          <span class="overview-caption" id="yearCaption">올해 누적 지출</span>
         </button>
       </div>
-
       <div class="previous-years-entry">
         <button class="previous-years-button" id="openPreviousYears" type="button">지난 연도 보기</button>
       </div>
     </section>
 
-    <section class="category-stat-section" aria-label="카테고리별 누적 지출">
+    <section class="category-stat-section" aria-label="카테고리별 지출 비율">
       <div class="category-stat-heading">
         <p class="section-kicker">SPENDING BY CATEGORY</p>
-        <h2>가장 많이 쓴 항목</h2>
-        <p class="category-stat-note">전체 누적 기록을 통화별로 집계해요.</p>
+        <h2>카테고리별 지출 비율</h2>
+        <p class="category-stat-note">전체 지출에서 각 카테고리가 차지하는 비율과 금액이에요.</p>
       </div>
       <div class="category-top-cards" id="categoryTopStats"></div>
     </section>
+
   </main>
 
   <dialog class="app-dialog" id="todayDialog" aria-labelledby="todayDialogTitle">
-    <div class="dialog-heading">
-      <div>
-        <p class="section-kicker">오늘 내역</p>
-        <h2 id="todayDialogTitle">오늘 지출</h2>
-      </div>
-      <button class="dialog-close" data-close="todayDialog" type="button" aria-label="닫기">닫기</button>
-    </div>
+    <div class="dialog-heading"><div><p class="section-kicker">오늘 내역</p><h2 id="todayDialogTitle">오늘 지출</h2></div><button class="dialog-close" data-close="todayDialog" type="button" aria-label="닫기">닫기</button></div>
     <div class="month-breakdown" id="todayBreakdown"></div>
     <div class="dialog-list-heading"><h3>오늘 기록</h3></div>
     <div class="history-list" id="todayHistoryList"></div>
   </dialog>
 
   <dialog class="app-dialog" id="monthDialog" aria-labelledby="monthDialogTitle">
-    <div class="dialog-heading">
-      <div>
-        <p class="section-kicker">월별 내역</p>
-        <h2 id="monthDialogTitle">이번 달 지출</h2>
-      </div>
-      <button class="dialog-close" data-close="monthDialog" type="button" aria-label="닫기">닫기</button>
-    </div>
+    <div class="dialog-heading"><div><p class="section-kicker">월별 내역</p><h2 id="monthDialogTitle">이번 달 지출</h2></div><button class="dialog-close" data-close="monthDialog" type="button" aria-label="닫기">닫기</button></div>
     <button class="text-button back-to-year" id="backToYear" type="button">연간 목록으로</button>
     <div class="month-breakdown" id="monthBreakdown"></div>
     <div class="dialog-list-heading"><h3>날짜별 지출</h3></div>
@@ -158,66 +130,26 @@
   </dialog>
 
   <dialog class="app-dialog year-dialog" id="yearDialog" aria-labelledby="yearDialogTitle">
-    <div class="dialog-heading">
-      <div>
-        <p class="section-kicker">연간 내역</p>
-        <h2 id="yearDialogTitle">올해 지출</h2>
-      </div>
-      <button class="dialog-close" data-close="yearDialog" type="button" aria-label="닫기">닫기</button>
-    </div>
+    <div class="dialog-heading"><div><p class="section-kicker">연간 내역</p><h2 id="yearDialogTitle">올해 지출</h2></div><button class="dialog-close" data-close="yearDialog" type="button" aria-label="닫기">닫기</button></div>
     <button class="text-button back-to-previous-years" id="backToPreviousYears" type="button" hidden>다른 연도 선택</button>
     <div class="year-month-list" id="yearMonthList"></div>
   </dialog>
 
   <dialog class="app-dialog previous-years-dialog" id="previousYearsDialog" aria-labelledby="previousYearsTitle">
-    <div class="dialog-heading">
-      <div>
-        <p class="section-kicker">지난 기록</p>
-        <h2 id="previousYearsTitle">지난 연도 보기</h2>
-      </div>
-      <button class="dialog-close" data-close="previousYearsDialog" type="button" aria-label="닫기">닫기</button>
-    </div>
+    <div class="dialog-heading"><div><p class="section-kicker">지난 기록</p><h2 id="previousYearsTitle">지난 연도 보기</h2></div><button class="dialog-close" data-close="previousYearsDialog" type="button" aria-label="닫기">닫기</button></div>
     <div class="previous-years-list" id="previousYearsList"></div>
   </dialog>
 
   <dialog class="app-dialog edit-dialog" id="editExpenseDialog" aria-labelledby="editExpenseTitle">
     <div class="dialog-heading">
-      <div>
-        <p class="section-kicker">기록 수정</p>
-        <h2 id="editExpenseTitle">지출 수정</h2>
-      </div>
+      <div><p class="section-kicker">기록 수정</p><h2 id="editExpenseTitle">지출 수정</h2></div>
       <button class="dialog-close" data-close="editExpenseDialog" type="button" aria-label="닫기">닫기</button>
     </div>
-
     <form id="editExpenseForm" class="edit-form">
-      <label class="field">
-        <span>금액</span>
-        <input id="editAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
-      </label>
-
-      <label class="field">
-        <span>날짜</span>
-        <input id="editDate" type="date" required>
-      </label>
-
-      <label class="field">
-        <span>통화</span>
-        <select id="editCurrency">
-          <option value="KRW">원화</option>
-          <option value="CNY">위안</option>
-        </select>
-      </label>
-
-      <label class="field">
-        <span>카테고리</span>
-        <select id="editCategory" required></select>
-      </label>
-
-      <label class="field edit-note-field">
-        <span>메모 (선택)</span>
-        <input id="editNote" type="text" maxlength="50" placeholder="예: 점심, 문구류">
-      </label>
-
+      <label class="field"><span>금액</span><input id="editAmount" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <label class="field"><span>날짜</span><input id="editDate" type="date" required></label>
+      <label class="field"><span>카테고리</span><select id="editCategory" required></select></label>
+      <label class="field edit-note-field"><span>메모 (선택)</span><input id="editNote" type="text" maxlength="50" placeholder="예: 점심, 문구류"></label>
       <div class="edit-form-actions">
         <button class="text-button" data-close="editExpenseDialog" type="button">취소</button>
         <button class="btn btn-primary" type="submit">수정 저장</button>
@@ -226,25 +158,13 @@
   </dialog>
 
   <dialog class="app-dialog account-dialog" id="accountDialog" aria-label="로그인">
-    <div class="account-dialog-top">
-      <button class="dialog-close" data-close="accountDialog" type="button" aria-label="닫기">닫기</button>
-    </div>
-
+    <div class="account-dialog-top"><button class="dialog-close" data-close="accountDialog" type="button" aria-label="닫기">닫기</button></div>
     <form id="loginForm" class="login-form">
-      <label class="field">
-        <span>이메일</span>
-        <input id="email" type="email" autocomplete="username" required placeholder="Supabase 이메일 입력">
-      </label>
-
-      <label class="field">
-        <span>비밀번호</span>
-        <input id="password" type="password" autocomplete="current-password" required placeholder="비밀번호 입력">
-      </label>
-
+      <label class="field"><span>이메일</span><input id="email" type="email" autocomplete="username" required placeholder="Supabase 이메일 입력"></label>
+      <label class="field"><span>비밀번호</span><input id="password" type="password" autocomplete="current-password" required placeholder="비밀번호 입력"></label>
       <p id="loginMessage" aria-live="polite"></p>
       <button class="btn btn-primary" type="submit">로그인</button>
     </form>
-
     <button class="text-button signout-button" id="signOutButton" type="button" hidden>로그아웃</button>
   </dialog>
 

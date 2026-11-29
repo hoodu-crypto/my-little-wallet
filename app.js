@@ -267,7 +267,10 @@ function renderCategoryTopStats() {
       const labelX = 210 + labelRadius * Math.cos(mid);
       const labelY = 210 + labelRadius * Math.sin(mid);
       const chordWidth = Math.max(26, 2 * labelRadius * Math.sin(Math.min(Math.PI, sliceAngle * Math.PI / 360)) * 0.82);
-      const fontSize = Math.max(7, Math.min(12, chordWidth / 7));
+      const labelLines = [item.category, `${(portion * 100).toFixed(1)}%`, formatMoney(item.amount)];
+      const estimatedTextWidth = (text) => [...text].reduce((width, character) => width + (/[^\u0000-\u00ff]/.test(character) ? 1 : 0.62), 0);
+      const longestLineWidth = Math.max(...labelLines.map(estimatedTextWidth));
+      const fontSize = Math.min(12, chordWidth / longestLineWidth);
       const label = svgElement("text", {
         x: labelX,
         y: labelY - fontSize,
@@ -275,8 +278,8 @@ function renderCategoryTopStats() {
         class: "category-pie-label",
         "font-size": fontSize
       });
-      [item.category, `${(portion * 100).toFixed(1)}%`, formatMoney(item.amount)].forEach((text, index) => {
-        const line = svgElement("tspan", { x: labelX, dy: index === 0 ? 0 : fontSize * 1.12, textLength: Math.min(chordWidth, Math.max(fontSize * 2, text.length * fontSize * 0.9)), "lengthAdjust": "spacingAndGlyphs" });
+      labelLines.forEach((text, index) => {
+        const line = svgElement("tspan", { x: labelX, dy: index === 0 ? 0 : fontSize * 1.12 });
         line.textContent = text;
         label.append(line);
       });
