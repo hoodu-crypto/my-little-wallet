@@ -37,11 +37,7 @@
           <label class="field amount-field">
             <span>지출 금액</span>
             <div class="amount-input-wrap">
-              <div class="currency-switch" role="group" aria-label="지출 통화 선택">
-                <button class="currency-choice selected" id="krwChoice" type="button" aria-pressed="true">원화</button>
-                <button class="currency-choice" id="cnyChoice" type="button" aria-pressed="false">위안</button>
-              </div>
-              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="금액 입력" required>
+              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="원화 금액 입력" required>
             </div>
           </label>
           <div class="field date-field">
@@ -89,7 +85,7 @@
         <button class="overview-card today-card" id="openTodayDetails" type="button" aria-haspopup="dialog">
           <span class="overview-label">오늘 지출</span>
           <strong id="todayKrwTotal">₩0</strong>
-          <span class="overview-caption" id="todayCount">원화 기록 0건</span>
+          <span class="overview-caption" id="todayCount">기록 0건</span>
         </button>
         <button class="overview-card month-card" id="openMonthDetails" type="button" aria-haspopup="dialog">
           <span class="overview-label">이번 달 지출</span>
@@ -99,7 +95,7 @@
         <button class="overview-card year-card" id="openYearDetails" type="button" aria-haspopup="dialog">
           <span class="overview-label">올해 지출</span>
           <strong id="yearKrwTotal">₩0</strong>
-          <span class="overview-caption" id="yearCaption">올해 누적 원화 지출</span>
+          <span class="overview-caption" id="yearCaption">올해 누적 지출</span>
         </button>
       </div>
       <div class="previous-years-entry">
@@ -107,11 +103,11 @@
       </div>
     </section>
 
-    <section class="category-stat-section" aria-label="카테고리별 누적 지출">
+    <section class="category-stat-section" aria-label="카테고리별 지출 비율">
       <div class="category-stat-heading">
         <p class="section-kicker">SPENDING BY CATEGORY</p>
-        <h2>가장 많이 쓴 항목</h2>
-        <p class="category-stat-note">전체 누적 기록을 통화별로 집계해요.</p>
+        <h2>카테고리별 지출 비율</h2>
+        <p class="category-stat-note">전체 지출에서 각 카테고리가 차지하는 비율과 금액이에요.</p>
       </div>
       <div class="category-top-cards" id="categoryTopStats"></div>
     </section>
@@ -150,11 +146,8 @@
       <button class="dialog-close" data-close="editExpenseDialog" type="button" aria-label="닫기">닫기</button>
     </div>
     <form id="editExpenseForm" class="edit-form">
-      <label class="field"><span>금액</span><input id="editAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+      <label class="field"><span>금액</span><input id="editAmount" type="number" min="1" step="1" inputmode="numeric" required></label>
       <label class="field"><span>날짜</span><input id="editDate" type="date" required></label>
-      <label class="field"><span>통화</span>
-        <select id="editCurrency"><option value="KRW">원화</option><option value="CNY">위안</option></select>
-      </label>
       <label class="field"><span>카테고리</span><select id="editCategory" required></select></label>
       <label class="field edit-note-field"><span>메모 (선택)</span><input id="editNote" type="text" maxlength="50" placeholder="예: 점심, 문구류"></label>
       <div class="edit-form-actions">
