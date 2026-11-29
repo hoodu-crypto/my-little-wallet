@@ -1,20 +1,36 @@
 import { CATEGORIES } from "./categories.js";
 import { loadExpenses, saveExpenses } from "./storage.js";
 
+let supabase = null;
+let cloudApi = {};
+const cloudReady = import("./cloud.js").then((module) => {
+  supabase = module.supabase;
+  cloudApi = module;
+  return true;
+}).catch((error) => {
+  console.warn("클라우드 연결을 사용할 수 없습니다. 기기에 기록은 저장됩니다.", error);
+  return false;
+});
+
 const LEGACY_CATEGORY_LABELS = {
-  "식비": "餐饮", "吃喝": "餐饮", "餐饮": "餐饮",
-  "교통": "交通", "交通": "交通",
-  "생활용품": "日用品", "日用品": "日用品",
-  "쇼핑": "购物", "购物": "购物",
-  "뷰티·케어": "美妆护理", "美妆护理": "美妆护理",
-  "학업·업무": "学习/工作", "学习工作": "学习/工作", "学习/工作": "学习/工作",
-  "병원·약값": "医疗/药品", "医院药物": "医疗/药品", "医院和药物": "医疗/药品", "医院·药物": "医疗/药品", "医疗/药品": "医疗/药品",
-  "월세": "其他", "房租": "其他", "관리비": "其他", "物业费": "其他", "管理费": "其他",
-  "기타": "其他", "其他": "其他"
+  "吃喝": "식비",
+  "交通": "교통",
+  "日用品": "생활용품",
+  "购物": "쇼핑",
+  "美妆护理": "뷰티·케어",
+  "学习工作": "학업·업무",
+  "医院药物": "병원·약값",
+  "医院和药物": "병원·약값",
+  "医院·药物": "병원·약값",
+  "房租": "월세",
+  "管理费": "관리비",
+  "其他": "기타"
 };
-const normalizeCategory = (category) => LEGACY_CATEGORY_LABELS[category] || category || "其他";
-const expenses = loadExpenses().map((item) => ({ ...item, category: normalizeCategory(item.category), currency: "CNY" }));
+const normalizeCategory = (category) => LEGACY_CATEGORY_LABELS[category] || category || "기타";
+const expenses = loadExpenses().map((item) => ({ ...item, category: normalizeCategory(item.category) }));
 let selectedCategory = CATEGORIES[0];
+let selectedCurrency = "KRW";
+let currentUser = null;
 let activeMonthKey;
 const $ = (id) => document.getElementById(id);
 const form = $("expenseForm");
@@ -33,6 +49,7 @@ updateDateLabel();
 renderCalendar();
 render();
 bindDialogs();
+restoreSession();
 
 function toLocalDate(date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -46,13 +63,13 @@ function dateFromKey(value) {
 
 function updateDateLabel() {
   const date = dateFromKey(selectedDate);
-  $("selectedDateLabel").textContent = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  $("selectedDateLabel").textContent = `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
 function renderCalendar() {
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
-  $("calendarMonthLabel").textContent = `${year}年${month + 1}月`;
+  $("calendarMonthLabel").textContent = `${year}년 ${month + 1}월`;
   const firstWeekday = new Date(year, month, 1).getDay();
   const gridStart = new Date(year, month, 1 - firstWeekday);
   const days = $("calendarDays");
@@ -65,7 +82,7 @@ function renderCalendar() {
     button.className = "calendar-day";
     button.textContent = String(date.getDate());
     button.dataset.date = dateKey;
-    button.setAttribute("aria-label", `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`);
+    button.setAttribute("aria-label", `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`);
     if (date.getMonth() !== month) button.classList.add("outside-month");
     if (dateKey === selectedDate) button.classList.add("selected-day");
     if (dateKey === today) button.classList.add("today-day");
@@ -134,14 +151,23 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeCalendar();
 });
 
-function setAmountInput() {
-  $("amount").step = "0.01";
-  $("amount").placeholder = "输入金额";
+function setCurrency(currency) {
+  selectedCurrency = currency;
+  const isKrw = currency === "KRW";
+  $("krwChoice").classList.toggle("selected", isKrw);
+  $("cnyChoice").classList.toggle("selected", !isKrw);
+  $("krwChoice").setAttribute("aria-pressed", String(isKrw));
+  $("cnyChoice").setAttribute("aria-pressed", String(!isKrw));
+  $("amount").step = isKrw ? "1" : "0.01";
+  $("amount").placeholder = isKrw ? "원화 금액 입력" : "위안 금액 입력";
 }
+$("krwChoice").addEventListener("click", () => setCurrency("KRW"));
+$("cnyChoice").addEventListener("click", () => setCurrency("CNY"));
 
-function formatMoney(amount) {
+function formatMoney(amount, currency = "KRW") {
   const value = Number(amount || 0);
-  return "¥" + value.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+  if (currency === "CNY") return "¥" + value.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+  return "₩" + value.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
 }
 
 function getMonthExpenses(monthKey = today.slice(0, 7)) {
@@ -155,6 +181,10 @@ function getYearExpenses(year = Number(today.slice(0, 4))) {
 
 function total(items) {
   return items.reduce((sum, item) => sum + Number(item.amount), 0);
+}
+
+function totalInCurrency(items, currency) {
+  return total(items.filter((item) => (item.currency || "KRW") === currency));
 }
 
 function renderCategoryPicker() {
@@ -177,39 +207,44 @@ function renderCategoryPicker() {
 function renderTotals() {
   const monthExpenses = getMonthExpenses();
   const yearExpenses = getYearExpenses();
-  const todayExpenses = expenses.filter((item) => item.date === today);
+  const todayExpenses = expenses.filter((item) => item.date === today && (item.currency || "KRW") === "KRW");
+  const todayKrw = totalInCurrency(todayExpenses, "KRW");
+  const monthKrw = totalInCurrency(monthExpenses, "KRW");
+  const yearKrw = totalInCurrency(yearExpenses, "KRW");
   const now = new Date();
-  $("currentMonthLabel").textContent = `${now.getFullYear()}年${now.getMonth() + 1}月`;
-  $("todayTotal").textContent = formatMoney(total(todayExpenses));
-  $("monthTotal").textContent = formatMoney(total(monthExpenses));
-  $("yearTotal").textContent = formatMoney(total(yearExpenses));
-  $("yearCaption").textContent = `${now.getFullYear()}年累计支出 · 查看月度明细`;
-  $("todayCount").textContent = `${todayExpenses.length}笔记录`;
+  $("currentMonthLabel").textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월`;
+  $("todayKrwTotal").textContent = formatMoney(todayKrw, "KRW");
+  $("monthKrwTotal").textContent = formatMoney(monthKrw, "KRW");
+  $("yearKrwTotal").textContent = formatMoney(yearKrw, "KRW");
+  $("yearCaption").textContent = `${now.getFullYear()}년 원화 · 월별 내역 보기`;
+  $("todayCount").textContent = `원화 기록 ${todayExpenses.length}건`;
 }
 
 function renderCategoryTopStats() {
   const container = $("categoryTopStats");
   if (!container) return;
   container.replaceChildren();
-  const totals = new Map();
-  expenses.forEach((item) => {
-    const category = normalizeCategory(item.category);
-    totals.set(category, (totals.get(category) || 0) + Number(item.amount || 0));
+  ["KRW", "CNY"].forEach((currency) => {
+    const totals = new Map();
+    expenses.filter((item) => (item.currency || "KRW") === currency).forEach((item) => {
+      const category = normalizeCategory(item.category);
+      totals.set(category, (totals.get(category) || 0) + Number(item.amount || 0));
+    });
+    const top = [...totals.entries()].sort((a, b) => b[1] - a[1])[0];
+    const card = document.createElement("article");
+    card.className = `category-top-card ${currency.toLowerCase()}`;
+    const label = document.createElement("span");
+    label.className = "category-top-label";
+    label.textContent = currency === "KRW" ? "원화 최다 지출" : "위안 최다 지출";
+    const category = document.createElement("strong");
+    category.className = "category-top-name";
+    category.textContent = top ? top[0] : "아직 기록 없음";
+    const amount = document.createElement("span");
+    amount.className = "category-top-amount";
+    amount.textContent = top ? formatMoney(top[1], currency) : formatMoney(0, currency);
+    card.append(label, category, amount);
+    container.append(card);
   });
-  const top = [...totals.entries()].sort((a, b) => b[1] - a[1])[0];
-  const card = document.createElement("article");
-  card.className = "category-top-card cny";
-  const label = document.createElement("span");
-  label.className = "category-top-label";
-  label.textContent = "花费最多的类别";
-  const category = document.createElement("strong");
-  category.className = "category-top-name";
-  category.textContent = top ? top[0] : "暂无记录";
-  const amount = document.createElement("span");
-  amount.className = "category-top-amount";
-  amount.textContent = formatMoney(top ? top[1] : 0);
-  card.append(label, category, amount);
-  container.append(card);
 }
 
 function showToast(message) {
@@ -224,38 +259,47 @@ function showToast(message) {
 function renderMonthDialog(monthKey = activeMonthKey) {
   activeMonthKey = monthKey;
   const monthExpenses = getMonthExpenses(monthKey).slice().sort((a, b) => b.date.localeCompare(a.date) || Number(b.createdAt) - Number(a.createdAt));
+  const monthCny = totalInCurrency(monthExpenses, "CNY");
+  const monthKrw = totalInCurrency(monthExpenses, "KRW");
   const [year, month] = monthKey.split("-").map(Number);
-  $("monthDialogTitle").textContent = `${year}年${month}月支出`;
+  $("monthDialogTitle").textContent = `${year}년 ${month}월 지출`;
   $("monthBreakdown").replaceChildren();
-  const card = document.createElement("div");
-  card.className = "breakdown-card cny";
-  const label = document.createElement("span"); label.textContent = "人民币支出";
-  const value = document.createElement("strong"); value.textContent = formatMoney(total(monthExpenses));
-  card.append(label, value); $("monthBreakdown").append(card);
-  renderDailyGroups($("monthHistoryList"), monthExpenses, "本月还没有支出记录。");
+  [
+    ["원화 지출", formatMoney(monthKrw, "KRW"), "KRW"],
+    ["위안 지출", formatMoney(monthCny, "CNY"), "CNY"]
+  ].forEach(([labelText, amountText, currency]) => {
+    const card = document.createElement("div");
+    card.className = `breakdown-card ${currency.toLowerCase()}`;
+    const label = document.createElement("span"); label.textContent = labelText;
+    const value = document.createElement("strong"); value.textContent = amountText;
+    card.append(label, value); $("monthBreakdown").append(card);
+  });
+  renderDailyGroups($("monthHistoryList"), monthExpenses, "이 달에는 아직 기록이 없어요.");
 }
 
 function renderYearDialog(year = Number(today.slice(0, 4))) {
   activeYear = year;
-  $("yearDialogTitle").textContent = `${year}年月度支出`;
+  $("yearDialogTitle").textContent = `${year}년 월별 지출`;
   $("backToPreviousYears").hidden = year === Number(today.slice(0, 4));
   const list = $("yearMonthList");
   list.replaceChildren();
   for (let month = 1; month <= 12; month += 1) {
     const monthKey = `${year}-${String(month).padStart(2, "0")}`;
     const monthExpenses = getMonthExpenses(monthKey);
+    const won = totalInCurrency(monthExpenses, "KRW");
+    const yuan = totalInCurrency(monthExpenses, "CNY");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "year-month-button";
     const title = document.createElement("span");
     title.className = "year-month-title";
-    title.textContent = `${month}月`;
+    title.textContent = `${month}월`;
     const amount = document.createElement("strong");
     amount.className = "year-month-amount";
-    amount.textContent = formatMoney(total(monthExpenses));
+    amount.textContent = formatMoney(won, "KRW");
     const secondary = document.createElement("span");
     secondary.className = "year-month-secondary";
-    secondary.textContent = `${monthExpenses.length}笔支出记录`;
+    secondary.textContent = yuan > 0 ? `위안 ${formatMoney(yuan, "CNY")}` : "위안 지출 없음";
     button.append(title, amount, secondary);
     button.addEventListener("click", () => {
       renderMonthDialog(monthKey);
@@ -268,26 +312,34 @@ function renderYearDialog(year = Number(today.slice(0, 4))) {
 
 function renderPreviousYearsDialog() {
   const currentYear = Number(today.slice(0, 4));
-  const years = [...new Set(expenses.map((item) => Number(item.date?.slice(0, 4)))
-    .filter((year) => Number.isFinite(year) && year < currentYear))].sort((a, b) => b - a);
+  const years = [...new Set(expenses
+    .map((item) => Number(item.date?.slice(0, 4)))
+    .filter((year) => Number.isFinite(year) && year < currentYear))]
+    .sort((a, b) => b - a);
   const list = $("previousYearsList");
   list.replaceChildren();
   if (!years.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = "暂无往年记录。";
+    empty.textContent = "아직 지난 연도 기록이 없어요.";
     list.append(empty);
     return;
   }
+
   years.forEach((year) => {
     const yearExpenses = getYearExpenses(year);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "previous-year-button";
-    const label = document.createElement("span"); label.textContent = `${year}年`;
-    const amount = document.createElement("strong"); amount.textContent = formatMoney(total(yearExpenses));
-    const count = document.createElement("span"); count.className = "previous-year-yuan"; count.textContent = `${yearExpenses.length}笔支出记录`;
-    button.append(label, amount, count);
+    const label = document.createElement("span");
+    label.textContent = `${year}년`;
+    const won = document.createElement("strong");
+    won.textContent = formatMoney(totalInCurrency(yearExpenses, "KRW"), "KRW");
+    const yuan = document.createElement("span");
+    yuan.className = "previous-year-yuan";
+    const yuanTotal = totalInCurrency(yearExpenses, "CNY");
+    yuan.textContent = yuanTotal > 0 ? `위안 ${formatMoney(yuanTotal, "CNY")}` : "위안 지출 없음";
+    button.append(label, won, yuan);
     button.addEventListener("click", () => {
       renderYearDialog(year);
       $("previousYearsDialog").close();
@@ -300,33 +352,62 @@ function renderPreviousYearsDialog() {
 function renderDailyGroups(list, items, emptyMessage) {
   list.replaceChildren();
   if (!items.length) {
-    const empty = document.createElement("div"); empty.className = "empty-state"; empty.textContent = emptyMessage; list.append(empty); return;
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = emptyMessage;
+    list.append(empty);
+    return;
   }
+
   const groups = new Map();
-  items.forEach((item) => { if (!groups.has(item.date)) groups.set(item.date, []); groups.get(item.date).push(item); });
+  items.forEach((item) => {
+    if (!groups.has(item.date)) groups.set(item.date, []);
+    groups.get(item.date).push(item);
+  });
+
   [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).forEach(([dateKey, dayItems]) => {
-    const group = document.createElement("details"); group.className = "day-group";
+    const group = document.createElement("details");
+    group.className = "day-group";
     const summary = document.createElement("summary");
-    const date = document.createElement("span"); date.className = "day-group-date";
-    const [, month, day] = dateKey.split("-").map(Number); date.textContent = `${month}月${day}日`;
-    const totals = document.createElement("span"); totals.className = "day-group-totals"; totals.textContent = formatMoney(total(dayItems));
+    const date = document.createElement("span");
+    date.className = "day-group-date";
+    const [, month, day] = dateKey.split("-").map(Number);
+    date.textContent = `${month}월 ${day}일`;
+    const totals = document.createElement("span");
+    totals.className = "day-group-totals";
+    const won = totalInCurrency(dayItems, "KRW");
+    const yuan = totalInCurrency(dayItems, "CNY");
+    totals.textContent = [won > 0 ? formatMoney(won, "KRW") : "", yuan > 0 ? formatMoney(yuan, "CNY") : ""].filter(Boolean).join(" · ") || "₩0";
     summary.append(date, totals);
-    const dayList = document.createElement("div"); dayList.className = "day-group-list";
-    renderHistoryList(dayList, dayItems, "这一天没有支出记录。");
-    group.append(summary, dayList); list.append(group);
+    const dayList = document.createElement("div");
+    dayList.className = "day-group-list";
+    renderHistoryList(dayList, dayItems, "이 날에는 기록이 없어요.");
+    group.append(summary, dayList);
+    list.append(group);
   });
 }
 
 function renderTodayDialog() {
-  const todayExpenses = expenses.filter((item) => item.date === today).slice().sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
-  const dateLabel = `${todayDate.getFullYear()}年${todayDate.getMonth() + 1}月${todayDate.getDate()}日`;
-  $("todayDialogTitle").textContent = `${dateLabel}支出`;
+  const todayExpenses = expenses
+    .filter((item) => item.date === today)
+    .slice()
+    .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+  const todayCny = totalInCurrency(todayExpenses, "CNY");
+  const todayKrw = totalInCurrency(todayExpenses, "KRW");
+  const dateLabel = `${todayDate.getFullYear()}년 ${todayDate.getMonth() + 1}월 ${todayDate.getDate()}일`;
+  $("todayDialogTitle").textContent = `${dateLabel} 지출`;
   $("todayBreakdown").replaceChildren();
-  const card = document.createElement("div"); card.className = "breakdown-card cny";
-  const label = document.createElement("span"); label.textContent = "人民币支出";
-  const value = document.createElement("strong"); value.textContent = formatMoney(total(todayExpenses));
-  card.append(label, value); $("todayBreakdown").append(card);
-  renderHistoryList($("todayHistoryList"), todayExpenses, "今天还没有支出记录。", { allowManage: true });
+  [
+    ["원화 지출", formatMoney(todayKrw, "KRW"), "KRW"],
+    ["위안 지출", formatMoney(todayCny, "CNY"), "CNY"]
+  ].forEach(([labelText, amountText, currency]) => {
+    const card = document.createElement("div");
+    card.className = `breakdown-card ${currency.toLowerCase()}`;
+    const label = document.createElement("span"); label.textContent = labelText;
+    const value = document.createElement("strong"); value.textContent = amountText;
+    card.append(label, value); $("todayBreakdown").append(card);
+  });
+  renderHistoryList($("todayHistoryList"), todayExpenses, "오늘은 아직 기록이 없어요.", { allowManage: true });
 }
 
 function renderHistoryList(list, items, emptyMessage, { allowManage = false } = {}) {
@@ -344,20 +425,20 @@ function renderHistoryList(list, items, emptyMessage, { allowManage = false } = 
     const meta = document.createElement("div"); meta.className = "history-meta";
     const category = document.createElement("span"); category.className = "history-category"; category.textContent = normalizeCategory(item.category);
     const date = document.createElement("span"); date.className = "history-date"; date.textContent = item.date;
-    const currency = document.createElement("span"); currency.className = "record-currency"; currency.textContent = "人民币";
+    const currency = document.createElement("span"); currency.className = "record-currency"; currency.textContent = (item.currency || "KRW") === "CNY" ? "위안" : "원화";
     meta.append(category, currency, date);
     const note = document.createElement("span"); note.className = "history-note"; note.textContent = item.note || normalizeCategory(item.category);
     details.append(meta, note);
     const actions = document.createElement("div"); actions.className = "history-actions";
-    const amount = document.createElement("strong"); amount.className = "history-amount"; amount.textContent = `− ${formatMoney(item.amount)}`;
+    const amount = document.createElement("strong"); amount.className = "history-amount"; amount.textContent = `− ${formatMoney(item.amount, item.currency || "KRW")}`;
     actions.append(amount);
     if (allowManage) {
       const manage = document.createElement("div"); manage.className = "history-manage-actions";
-      const edit = document.createElement("button"); edit.type = "button"; edit.className = "history-action-button"; edit.textContent = "编辑";
-      edit.setAttribute("aria-label", "编辑支出记录");
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "history-action-button"; edit.textContent = "수정";
+      edit.setAttribute("aria-label", "지출 기록 수정");
       edit.addEventListener("click", () => openEditDialog(item.id));
-      const remove = document.createElement("button"); remove.type = "button"; remove.className = "history-action-button delete"; remove.textContent = "删除";
-      remove.setAttribute("aria-label", "删除支出记录");
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "history-action-button delete"; remove.textContent = "삭제";
+      remove.setAttribute("aria-label", "지출 기록 삭제");
       remove.addEventListener("click", () => deleteTodayExpense(item.id));
       manage.append(edit, remove);
       actions.append(manage);
@@ -368,10 +449,11 @@ function renderHistoryList(list, items, emptyMessage, { allowManage = false } = 
 
 function openEditDialog(id) {
   const item = expenses.find((expense) => String(expense.id) === String(id));
-  if (!item || item.date !== today) return;
+  if (!item) return;
   activeEditId = String(id);
   $("editAmount").value = item.amount;
   $("editDate").value = item.date;
+  $("editCurrency").value = item.currency === "CNY" ? "CNY" : "KRW";
   const categorySelect = $("editCategory");
   categorySelect.replaceChildren(...CATEGORIES.map((name) => {
     const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
@@ -382,12 +464,22 @@ function openEditDialog(id) {
 }
 
 async function deleteTodayExpense(id) {
-  if (!window.confirm("确定删除这笔支出记录吗？")) return;
+  if (!window.confirm("이 지출 기록을 삭제할까요?")) return;
   const index = expenses.findIndex((item) => String(item.id) === String(id) && item.date === today);
   if (index < 0) return;
+  if (currentUser) {
+    try {
+      await cloudReady;
+      await cloudApi.deleteCloudExpense(id, currentUser.id);
+    } catch (error) {
+      console.error("Cloud delete failed.", error);
+      showToast("삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      return;
+    }
+  }
   expenses.splice(index, 1);
   await persist();
-  showToast("已删除。");
+  showToast("삭제했어요.");
 }
 
 function render() {
@@ -401,6 +493,10 @@ function render() {
 async function persist() {
   saveExpenses(expenses);
   render();
+  if (currentUser) {
+    try { await cloudApi.uploadCloudExpenses(expenses, currentUser.id); }
+    catch (error) { console.error("Cloud sync failed; the record is still saved on this device.", error); }
+  }
 }
 
 form.addEventListener("submit", async (event) => {
@@ -413,7 +509,7 @@ form.addEventListener("submit", async (event) => {
     date: dateInput.value || today,
     note: $("note").value.trim(),
     category: selectedCategory,
-    currency: "CNY",
+    currency: selectedCurrency,
     createdAt: Date.now()
   });
   await persist();
@@ -421,11 +517,11 @@ form.addEventListener("submit", async (event) => {
   selectedDate = today;
   dateInput.value = today;
   visibleMonth = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
-  setAmountInput();
+  setCurrency("KRW");
   updateDateLabel();
   renderCalendar();
-  $("formMessage").textContent = "支出记录已保存。";
-  showToast("已保存！");
+  $("formMessage").textContent = "지출 내역을 저장했어요.";
+  showToast("저장했어요!");
   $("amount").focus();
 });
 
@@ -434,17 +530,17 @@ $("editExpenseForm").addEventListener("submit", async (event) => {
   const item = expenses.find((expense) => String(expense.id) === activeEditId);
   const amount = Number($("editAmount").value);
   const date = $("editDate").value;
-  if (!item || item.date !== today || !Number.isFinite(amount) || amount <= 0 || !date) return;
+  if (!item || !Number.isFinite(amount) || amount <= 0 || !date) return;
   item.amount = amount;
   item.date = date;
-  item.currency = "CNY";
+  item.currency = $("editCurrency").value === "CNY" ? "CNY" : "KRW";
   item.category = $("editCategory").value;
   item.note = $("editNote").value.trim();
   item.createdAt = Date.now();
   await persist();
   $("editExpenseDialog").close();
   activeEditId = null;
-  showToast("已修改。");
+  showToast("수정했어요.");
 });
 
 $("openMonthDetails").addEventListener("click", () => {
@@ -474,6 +570,7 @@ $("backToYear").addEventListener("click", () => {
   $("yearDialog").showModal();
 });
 function bindDialogs() {
+  $("accountButton").addEventListener("click", () => $("accountDialog").showModal());
   document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(button.dataset.close).close()));
   document.querySelectorAll("dialog.app-dialog").forEach((dialog) => dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
@@ -481,4 +578,72 @@ function bindDialogs() {
 }
 
 
-setAmountInput();
+async function restoreSession() {
+  try {
+    if (!(await cloudReady)) {
+      $("accountButton").disabled = true;
+      $("accountButton").textContent = "연결 오류";
+      return;
+    }
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) await syncForUser(session.user, false);
+    supabase.auth.onAuthStateChange((_event, sessionState) => {
+      if (sessionState?.user) syncForUser(sessionState.user, false);
+      else {
+        currentUser = null;
+        $("accountButton").textContent = "로그인";
+        $("signOutButton").hidden = true;
+      }
+    });
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+async function syncForUser(user, closeDialog = true) {
+  currentUser = user;
+  try {
+    const cloudRows = (await cloudApi.fetchCloudExpenses(user.id)).map((item) => ({
+      ...item, category: normalizeCategory(item.category)
+    }));
+    const merged = new Map(cloudRows.map((item) => [item.id, item]));
+    expenses.forEach((item) => { if (!merged.has(item.id)) merged.set(item.id, item); });
+    expenses.splice(0, expenses.length, ...merged.values());
+    saveExpenses(expenses);
+    await cloudApi.uploadCloudExpenses(expenses, user.id);
+    $("accountButton").textContent = "로그인됨";
+    $("signOutButton").hidden = false;
+    $("loginMessage").textContent = "로그인되었고 가계부가 동기화되었어요.";
+    render();
+    if (closeDialog && $("accountDialog").open) $("accountDialog").close();
+  } catch (error) {
+    $("loginMessage").textContent = "클라우드에 연결할 수 없어요. 설정을 확인해 주세요.";
+    console.error(error);
+  }
+}
+
+$("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!(await cloudReady) || !supabase) {
+    $("loginMessage").textContent = "클라우드 연결을 사용할 수 없어요. 네트워크를 확인해 주세요.";
+    return;
+  }
+  $("loginMessage").textContent = "로그인 중…";
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+  if (error) {
+    $("loginMessage").textContent = "로그인에 실패했어요. 이메일과 비밀번호를 확인해 주세요.";
+    return;
+  }
+  await syncForUser(data.user);
+});
+
+$("signOutButton").addEventListener("click", async () => {
+  const { error } = await supabase.auth.signOut();
+  if (error) { $("loginMessage").textContent = "로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요."; return; }
+  $("accountDialog").close();
+});
+
+setCurrency("KRW");

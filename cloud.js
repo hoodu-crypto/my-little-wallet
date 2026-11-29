@@ -14,8 +14,8 @@ export async function fetchCloudExpenses(userId) {
   if (error) throw error;
   return (data || []).map((row) => ({
     id: String(row.id), amount: Number(row.amount), date: row.date,
-    note: row.note || "", category: row.category || "其他",
-    currency: "CNY",
+    note: row.note || "", category: row.category || "기타",
+    currency: row.currency === "CNY" ? "CNY" : "KRW",
     createdAt: Number(row.created_at || 0)
   }));
 }
@@ -24,8 +24,8 @@ export async function uploadCloudExpenses(expenses, userId) {
   if (!expenses.length) return;
   const rows = expenses.map((item) => ({
     id: String(item.id), user_id: userId, amount: Number(item.amount),
-    date: item.date, note: item.note || "", category: item.category || "其他",
-    currency: "CNY",
+    date: item.date, note: item.note || "", category: item.category || "기타",
+    currency: item.currency === "CNY" ? "CNY" : "KRW",
     created_at: Number(item.createdAt || Date.now())
   }));
   const { error } = await supabase.from("wallet_expenses").upsert(rows, { onConflict: "id" });
