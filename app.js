@@ -203,92 +203,41 @@ function renderCategoryTopStats() {
   const container = $("categoryTopStats");
   if (!container) return;
   container.replaceChildren();
-  const colors = ["#efd9d5", "#f0e0c8", "#dfe8d2", "#d4e6e4", "#ded9ec", "#f2dce5", "#d9e4f1", "#ebe2d3", "#f0edcf", "#e1e3df"];
+  const monthExpenses = getMonthExpenses();
   const categoryTotals = CATEGORIES.map((category, index) => ({
     category,
-    amount: expenses
+    amount: monthExpenses
       .filter((item) => normalizeCategory(item.category) === category)
       .reduce((sum, item) => sum + Number(item.amount || 0), 0),
-    color: colors[index % colors.length]
-  }));
+    index
+  })).sort((a, b) => b.amount - a.amount || a.index - b.index);
   const grandTotal = categoryTotals.reduce((sum, item) => sum + item.amount, 0);
   const card = document.createElement("article");
   card.className = "category-top-card";
   const heading = document.createElement("h3");
   heading.className = "category-chart-title";
-  heading.textContent = `카테고리별 지출 비율 · 합계 ${formatMoney(grandTotal)}`;
-
-  const layout = document.createElement("div");
-  layout.className = "category-chart-layout";
-  const pie = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  pie.classList.add("category-pie");
-  pie.setAttribute("viewBox", "0 0 420 420");
-  pie.setAttribute("role", "img");
-  pie.setAttribute("aria-label", heading.textContent);
-  const svgElement = (name, attrs = {}) => {
-    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
-    Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
-    return element;
-  };
-  const plotted = categoryTotals.filter((item) => item.amount > 0);
-  if (!plotted.length) {
-    pie.append(svgElement("circle", { cx: 210, cy: 210, r: 202, fill: "#f0e9e3", stroke: "#fffefa", "stroke-width": 3 }));
-    const emptyLabel = svgElement("text", { x: 210, y: 216, "text-anchor": "middle", class: "category-pie-empty" });
-    emptyLabel.textContent = "아직 지출이 없어요";
-    pie.append(emptyLabel);
-  } else {
-    let angle = -90;
-    plotted.forEach((item) => {
-      const portion = item.amount / grandTotal;
-      const sliceAngle = portion * 360;
-      const start = angle * Math.PI / 180;
-      const end = (angle + sliceAngle) * Math.PI / 180;
-      const radius = 202;
-      const x1 = 210 + radius * Math.cos(start);
-      const y1 = 210 + radius * Math.sin(start);
-      const x2 = 210 + radius * Math.cos(end);
-      const y2 = 210 + radius * Math.sin(end);
-      const path = plotted.length === 1
-        ? svgElement("circle", { cx: 210, cy: 210, r: radius, fill: item.color, stroke: "#fffefa", "stroke-width": 3 })
-        : svgElement("path", {
-          d: `M 210 210 L ${x1} ${y1} A ${radius} ${radius} 0 ${sliceAngle > 180 ? 1 : 0} 1 ${x2} ${y2} Z`,
-          fill: item.color,
-          stroke: "#fffefa",
-          "stroke-width": 3,
-          "stroke-linejoin": "round"
-        });
-      const title = svgElement("title");
-      title.textContent = `${item.category}: ${(portion * 100).toFixed(1)}%, ${formatMoney(item.amount)}`;
-      path.append(title);
-      pie.append(path);
-
-      const mid = (angle + sliceAngle / 2) * Math.PI / 180;
-      const labelRadius = radius * (sliceAngle < 22 ? 0.76 : 0.64);
-      const labelX = 210 + labelRadius * Math.cos(mid);
-      const labelY = 210 + labelRadius * Math.sin(mid);
-      const chordWidth = Math.max(26, 2 * labelRadius * Math.sin(Math.min(Math.PI, sliceAngle * Math.PI / 360)) * 0.82);
-      const labelLines = [item.category, `${(portion * 100).toFixed(1)}%`, formatMoney(item.amount)];
-      const estimatedTextWidth = (text) => [...text].reduce((width, character) => width + (/[^\u0000-\u00ff]/.test(character) ? 1 : 0.62), 0);
-      const longestLineWidth = Math.max(...labelLines.map(estimatedTextWidth));
-      const fontSize = Math.min(12, chordWidth / longestLineWidth);
-      const label = svgElement("text", {
-        x: labelX,
-        y: labelY - fontSize,
-        "text-anchor": "middle",
-        class: "category-pie-label",
-        "font-size": fontSize
-      });
-      labelLines.forEach((text, index) => {
-        const line = svgElement("tspan", { x: labelX, dy: index === 0 ? 0 : fontSize * 1.12 });
-        line.textContent = text;
-        label.append(line);
-      });
-      pie.append(label);
-      angle += sliceAngle;
-    });
-  }
-  layout.append(pie);
-  card.append(heading, layout);
+  heading.textContent = `이번 달 합계 · ${formatMoney(grandTotal)}`;
+  const list = document.createElement("ol");
+  list.className = "category-ranking-list";
+  categoryTotals.forEach((item, index) => {
+    const row = document.createElement("li");
+    row.className = "category-ranking-row";
+    const rank = document.createElement("span");
+    rank.className = "category-ranking-number";
+    rank.textContent = String(index + 1).padStart(2, "0");
+    const name = document.createElement("span");
+    name.className = "category-ranking-name";
+    name.textContent = item.category;
+    const percentage = document.createElement("span");
+    percentage.className = "category-ranking-percent";
+    percentage.textContent = `${grandTotal ? (item.amount / grandTotal * 100).toFixed(1) : "0.0"}%`;
+    const amount = document.createElement("strong");
+    amount.className = "category-ranking-amount";
+    amount.textContent = formatMoney(item.amount);
+    row.append(rank, name, percentage, amount);
+    list.append(row);
+  });
+  card.append(heading, list);
   container.append(card);
 }
 
