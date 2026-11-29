@@ -1,8 +1,8 @@
 {
-  "name": "今天花了多少钱？",
-  "short_name": "支出记录",
-  "description": "轻松记录每日支出的个人记账应用",
-  "lang": "zh-CN",
+  "name": "오늘 얼마를 썼을까?",
+  "short_name": "지출 기록",
+  "description": "매일의 지출을 간편하게 기록하는 개인 가계부",
+  "lang": "ko-KR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,7 +11,7 @@
   "theme_color": "#fff6f8",
   "icons": [
     {
-      "src": "./image/home-screen-icon.png",
+      "src": "./image/home-screen-icon.png?v=2",
       "sizes": "910x1051",
       "type": "image/png",
       "purpose": "any"

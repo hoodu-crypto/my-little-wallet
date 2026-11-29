@@ -25,8 +25,8 @@ function normalizeExpense(item) {
     amount: Number(item.amount || 0),
     date: String(item.date || new Date().toISOString().slice(0, 10)),
     note: String(item.note || ""),
-    category: String(item.category || "其他"),
-    currency: "CNY",
+    category: String(item.category || "기타"),
+    currency: item.currency === "CNY" ? "CNY" : "KRW",
     createdAt: Number(item.createdAt || Date.now())
   };
 }
