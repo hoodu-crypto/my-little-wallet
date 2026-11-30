@@ -45,6 +45,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .amount-input-wrap input { min-width: 0; padding: 2px 4px; border: 0; outline: 0; background: transparent; font-size: calc(17px * var(--font-scale)); font-weight: 800; }
 .amount-input-wrap input::placeholder { font-size: calc(9px * var(--font-scale)); }
 .amount-input-wrap:focus-within { outline: 3px solid #c65f8c; outline-offset: 2px; }
+.currency-switch { flex: 0 0 auto; padding: 3px; display: flex; gap: 2px; border-radius: 10px; background: #eef5f8; }
+.currency-choice { min-height: max(28px, calc(20px * var(--font-scale))); padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; color: #806f62; font-size: calc(10px * var(--font-scale)); white-space: nowrap; }
+.currency-choice.selected { background: var(--butter); color: var(--brown); font-weight: 800; box-shadow: 1px 2px 0 #4a32271a; }
 .date-field { position: relative; z-index: 30; }
 .date-picker { position: relative; }
 .date-picker-trigger { width: 100%; min-width: 0; min-height: max(44px, calc(34px * var(--font-scale))); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #d9c8b5; border-radius: 12px; background: #fffefa; color: var(--brown); text-align: left; font-size: min(calc(12px * var(--font-scale)), 20px); }
@@ -103,12 +106,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .year-month-button:hover { background: var(--blue); border-color: var(--line); }
 .year-month-title { color: #745b4b; font-size: calc(11px * var(--font-scale)); }
 .year-month-amount { font-size: calc(14px * var(--font-scale)); white-space: nowrap; }
+.year-month-secondary { grid-column: 1 / -1; color: #806f62; font-size: calc(9px * var(--font-scale)); }
 .back-to-previous-years { margin: -8px 0 15px; }
 .previous-years-list { display: grid; gap: 10px; max-height: 62vh; overflow-y: auto; }
 .previous-year-button { padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 8px 12px; border: 1px solid #d9c8b5; border-radius: 15px; background: #fff9fa; color: var(--brown); font: inherit; text-align: left; cursor: pointer; }
 .previous-year-button:hover { background: var(--blue); border-color: var(--line); }
 .previous-year-button > span:first-child { font-size: calc(12px * var(--font-scale)); }
 .previous-year-button strong { font-size: calc(14px * var(--font-scale)); }
+.previous-year-yuan { grid-column: 1 / -1; color: #806f62; font-size: calc(9px * var(--font-scale)); }
 .day-group { border: 1px solid #e4d8c8; border-radius: 14px; background: #fffdf7; overflow: hidden; }
 .day-group + .day-group { margin-top: 8px; }
 .day-group summary { min-height: 48px; padding: 10px 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--brown); cursor: pointer; list-style: none; }
@@ -127,8 +132,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .back-to-year { margin: -8px 0 15px; }
 .dialog-heading h2 { grid-column: 1 / -1; min-width: 0; margin: 0; font-size: clamp(18px, 5vw, 28px); line-height: 1.2; white-space: nowrap; }
 .dialog-close { min-width: max-content; min-height: 34px; padding: 7px 12px; border: 1px solid #d9c8b5; border-radius: 30px; background: #fff9ee; color: var(--brown); font-size: calc(10px * var(--font-scale)); white-space: nowrap; }
-.month-breakdown { margin-bottom: 22px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+.month-breakdown { margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .breakdown-card { padding: 14px 16px; display: grid; gap: 10px; border: 1px solid #d9c8b5; border-radius: 15px; background: var(--pink); }
+.breakdown-card.cny { background: var(--blue); }
 .breakdown-card span { color: #806f62; font-size: calc(11px * var(--font-scale)); }
 .breakdown-card strong { font-size: calc(22px * var(--font-scale)); }
 .dialog-list-heading { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -138,7 +144,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .history-details { min-width: 0; flex: 1; }
 .history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 11px; }
 .history-category { color: #9a6a66; font-size: calc(11px * var(--font-scale)); font-weight: 800; }
-.history-date { color: #8d7765; font-size: calc(10px * var(--font-scale)); }
+.record-currency, .history-date { color: #8d7765; font-size: calc(10px * var(--font-scale)); }
 .history-note { display: block; margin-top: 6px; overflow-wrap: anywhere; font-size: calc(12px * var(--font-scale)); }
 .history-amount { font-size: calc(14px * var(--font-scale)); font-weight: 800; white-space: nowrap; }
 .history-actions { display: flex; flex: 0 0 auto; align-items: center; }
@@ -157,7 +163,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .category-stat-heading, .category-top-cards { max-width: 1020px; margin: 0 auto; }
 .category-stat-heading h2 { margin: 7px 0 3px; font-size: calc(20px * var(--font-scale)); }
 .category-stat-note { margin: 0; color: #806f62; font-size: calc(10px * var(--font-scale)); }
-.category-top-cards { margin-top: 15px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.category-top-cards { margin-top: 15px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .category-top-card { min-width: 0; padding: 18px; display: grid; gap: 10px; border: 1px solid #d9c8b5; border-radius: 20px; background: #fffefa; }
 .category-chart-title { margin: 0 0 2px; color: var(--brown); font-size: calc(14px * var(--font-scale)); }
 .category-ranking-list { min-width: 0; margin: 0; padding: 0; list-style: none; }
@@ -202,9 +208,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .overview-card { min-height: 116px; }
   .month-breakdown { grid-template-columns: 1fr; }
   .category-top-cards { grid-template-columns: 1fr; }
-  .category-ranking-row { grid-template-columns: 27px minmax(0, 1fr) 52px max-content; gap: 6px; }
   .edit-form { grid-template-columns: 1fr; }
   .edit-form-actions { grid-column: auto; flex-wrap: wrap; }
   .app-dialog { padding: 17px; }
   .history-row { padding: 10px; }
+}
+
+@media (max-width: 440px) {
+  .category-ranking-row { grid-template-columns: 27px minmax(0, 1fr) 52px max-content; gap: 6px; }
 }

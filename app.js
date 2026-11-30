@@ -22,16 +22,14 @@ const LEGACY_CATEGORY_LABELS = {
   "医院药物": "병원·약값",
   "医院和药物": "병원·약값",
   "医院·药物": "병원·약값",
-  "房租": "기타",
-  "管理费": "기타",
-  "월세": "기타",
-  "관리비": "기타",
+  "房租": "월세",
+  "管理费": "관리비",
   "其他": "기타"
 };
 const normalizeCategory = (category) => LEGACY_CATEGORY_LABELS[category] || category || "기타";
-// Treat every saved amount as Korean won.
-const expenses = loadExpenses().map((item) => ({ ...item, category: normalizeCategory(item.category), currency: "KRW" }));
-let selectedCategory = null;
+const expenses = loadExpenses().map((item) => ({ ...item, category: normalizeCategory(item.category) }));
+let selectedCategory = CATEGORIES[0];
+let selectedCurrency = "KRW";
 let currentUser = null;
 let activeMonthKey;
 const $ = (id) => document.getElementById(id);
@@ -103,14 +101,19 @@ function chooseCalendarDate(dateKey) {
   renderCalendar();
 }
 
-// Handle the chosen day on click so closing the calendar cannot pass the same
-// touch through to a category button underneath it on mobile Safari.
-$("calendarDays").addEventListener("click", (event) => {
+// Pointer events work consistently for both touch screens and mouse input.
+$("calendarDays").addEventListener("pointerup", (event) => {
   const dayButton = event.target.closest("button.calendar-day");
   if (!dayButton) return;
   event.preventDefault();
-  event.stopPropagation();
   chooseCalendarDate(dayButton.dataset.date);
+});
+
+// Keep keyboard activation available for users navigating with a keyboard.
+$("calendarDays").addEventListener("click", (event) => {
+  if (event.detail !== 0) return;
+  const dayButton = event.target.closest("button.calendar-day");
+  if (dayButton) chooseCalendarDate(dayButton.dataset.date);
 });
 
 function closeCalendar() {
@@ -148,8 +151,22 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeCalendar();
 });
 
-function formatMoney(amount) {
+function setCurrency(currency) {
+  selectedCurrency = currency;
+  const isKrw = currency === "KRW";
+  $("krwChoice").classList.toggle("selected", isKrw);
+  $("cnyChoice").classList.toggle("selected", !isKrw);
+  $("krwChoice").setAttribute("aria-pressed", String(isKrw));
+  $("cnyChoice").setAttribute("aria-pressed", String(!isKrw));
+  $("amount").step = isKrw ? "1" : "0.01";
+  $("amount").placeholder = isKrw ? "원화 금액 입력" : "위안 금액 입력";
+}
+$("krwChoice").addEventListener("click", () => setCurrency("KRW"));
+$("cnyChoice").addEventListener("click", () => setCurrency("CNY"));
+
+function formatMoney(amount, currency = "KRW") {
   const value = Number(amount || 0);
+  if (currency === "CNY") return "¥" + value.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
   return "₩" + value.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
 }
 
@@ -164,6 +181,10 @@ function getYearExpenses(year = Number(today.slice(0, 4))) {
 
 function total(items) {
   return items.reduce((sum, item) => sum + Number(item.amount), 0);
+}
+
+function totalInCurrency(items, currency) {
+  return total(items.filter((item) => (item.currency || "KRW") === currency));
 }
 
 function renderCategoryPicker() {
@@ -186,32 +207,34 @@ function renderCategoryPicker() {
 function renderTotals() {
   const monthExpenses = getMonthExpenses();
   const yearExpenses = getYearExpenses();
-  const todayExpenses = expenses.filter((item) => item.date === today);
-  const todayKrw = total(todayExpenses);
-  const monthKrw = total(monthExpenses);
-  const yearKrw = total(yearExpenses);
+  const todayExpenses = expenses.filter((item) => item.date === today && (item.currency || "KRW") === "KRW");
+  const todayKrw = totalInCurrency(todayExpenses, "KRW");
+  const monthKrw = totalInCurrency(monthExpenses, "KRW");
+  const yearKrw = totalInCurrency(yearExpenses, "KRW");
   const now = new Date();
   $("currentMonthLabel").textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월`;
-  $("todayKrwTotal").textContent = formatMoney(todayKrw);
-  $("monthKrwTotal").textContent = formatMoney(monthKrw);
-  $("yearKrwTotal").textContent = formatMoney(yearKrw);
-  $("yearCaption").textContent = `${now.getFullYear()}년 누적 지출 · 월별 내역 보기`;
-  $("todayCount").textContent = `기록 ${todayExpenses.length}건`;
+  $("todayKrwTotal").textContent = formatMoney(todayKrw, "KRW");
+  $("monthKrwTotal").textContent = formatMoney(monthKrw, "KRW");
+  $("yearKrwTotal").textContent = formatMoney(yearKrw, "KRW");
+  $("yearCaption").textContent = `${now.getFullYear()}년 원화 · 월별 내역 보기`;
+  $("todayCount").textContent = `원화 기록 ${todayExpenses.length}건`;
 }
 
 function renderCategoryTopStats() {
   const container = $("categoryTopStats");
   if (!container) return;
   container.replaceChildren();
+
   const monthExpenses = getMonthExpenses();
-  const categoryTotals = CATEGORIES.map((category, index) => ({
+  const categoryTotals = CATEGORIES.map((category, originalOrder) => ({
     category,
+    originalOrder,
     amount: monthExpenses
       .filter((item) => normalizeCategory(item.category) === category)
-      .reduce((sum, item) => sum + Number(item.amount || 0), 0),
-    index
-  })).sort((a, b) => b.amount - a.amount || a.index - b.index);
+      .reduce((sum, item) => sum + Number(item.amount || 0), 0)
+  })).sort((a, b) => b.amount - a.amount || a.originalOrder - b.originalOrder);
   const grandTotal = categoryTotals.reduce((sum, item) => sum + item.amount, 0);
+
   const card = document.createElement("article");
   card.className = "category-top-card";
   const heading = document.createElement("h3");
@@ -219,6 +242,7 @@ function renderCategoryTopStats() {
   heading.textContent = `이번 달 합계 · ${formatMoney(grandTotal)}`;
   const list = document.createElement("ol");
   list.className = "category-ranking-list";
+
   categoryTotals.forEach((item, index) => {
     const row = document.createElement("li");
     row.className = "category-ranking-row";
@@ -228,15 +252,16 @@ function renderCategoryTopStats() {
     const name = document.createElement("span");
     name.className = "category-ranking-name";
     name.textContent = item.category;
-    const percentage = document.createElement("span");
-    percentage.className = "category-ranking-percent";
-    percentage.textContent = `${grandTotal ? (item.amount / grandTotal * 100).toFixed(1) : "0.0"}%`;
+    const percent = document.createElement("span");
+    percent.className = "category-ranking-percent";
+    percent.textContent = `${grandTotal ? (item.amount / grandTotal * 100).toFixed(1) : "0.0"}%`;
     const amount = document.createElement("strong");
     amount.className = "category-ranking-amount";
     amount.textContent = formatMoney(item.amount);
-    row.append(rank, name, percentage, amount);
+    row.append(rank, name, percent, amount);
     list.append(row);
   });
+
   card.append(heading, list);
   container.append(card);
 }
@@ -253,16 +278,21 @@ function showToast(message) {
 function renderMonthDialog(monthKey = activeMonthKey) {
   activeMonthKey = monthKey;
   const monthExpenses = getMonthExpenses(monthKey).slice().sort((a, b) => b.date.localeCompare(a.date) || Number(b.createdAt) - Number(a.createdAt));
-  const monthKrw = total(monthExpenses);
+  const monthCny = totalInCurrency(monthExpenses, "CNY");
+  const monthKrw = totalInCurrency(monthExpenses, "KRW");
   const [year, month] = monthKey.split("-").map(Number);
   $("monthDialogTitle").textContent = `${year}년 ${month}월 지출`;
   $("monthBreakdown").replaceChildren();
-  const card = document.createElement("div");
-  card.className = "breakdown-card";
-  const label = document.createElement("span"); label.textContent = "원화 지출";
-  const value = document.createElement("strong"); value.textContent = formatMoney(monthKrw);
-  card.append(label, value);
-  $("monthBreakdown").append(card);
+  [
+    ["원화 지출", formatMoney(monthKrw, "KRW"), "KRW"],
+    ["위안 지출", formatMoney(monthCny, "CNY"), "CNY"]
+  ].forEach(([labelText, amountText, currency]) => {
+    const card = document.createElement("div");
+    card.className = `breakdown-card ${currency.toLowerCase()}`;
+    const label = document.createElement("span"); label.textContent = labelText;
+    const value = document.createElement("strong"); value.textContent = amountText;
+    card.append(label, value); $("monthBreakdown").append(card);
+  });
   renderDailyGroups($("monthHistoryList"), monthExpenses, "이 달에는 아직 기록이 없어요.");
 }
 
@@ -275,7 +305,8 @@ function renderYearDialog(year = Number(today.slice(0, 4))) {
   for (let month = 1; month <= 12; month += 1) {
     const monthKey = `${year}-${String(month).padStart(2, "0")}`;
     const monthExpenses = getMonthExpenses(monthKey);
-    const won = total(monthExpenses);
+    const won = totalInCurrency(monthExpenses, "KRW");
+    const yuan = totalInCurrency(monthExpenses, "CNY");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "year-month-button";
@@ -284,8 +315,11 @@ function renderYearDialog(year = Number(today.slice(0, 4))) {
     title.textContent = `${month}월`;
     const amount = document.createElement("strong");
     amount.className = "year-month-amount";
-    amount.textContent = formatMoney(won);
-    button.append(title, amount);
+    amount.textContent = formatMoney(won, "KRW");
+    const secondary = document.createElement("span");
+    secondary.className = "year-month-secondary";
+    secondary.textContent = yuan > 0 ? `위안 ${formatMoney(yuan, "CNY")}` : "위안 지출 없음";
+    button.append(title, amount, secondary);
     button.addEventListener("click", () => {
       renderMonthDialog(monthKey);
       $("yearDialog").close();
@@ -319,8 +353,12 @@ function renderPreviousYearsDialog() {
     const label = document.createElement("span");
     label.textContent = `${year}년`;
     const won = document.createElement("strong");
-    won.textContent = formatMoney(total(yearExpenses));
-    button.append(label, won);
+    won.textContent = formatMoney(totalInCurrency(yearExpenses, "KRW"), "KRW");
+    const yuan = document.createElement("span");
+    yuan.className = "previous-year-yuan";
+    const yuanTotal = totalInCurrency(yearExpenses, "CNY");
+    yuan.textContent = yuanTotal > 0 ? `위안 ${formatMoney(yuanTotal, "CNY")}` : "위안 지출 없음";
+    button.append(label, won, yuan);
     button.addEventListener("click", () => {
       renderYearDialog(year);
       $("previousYearsDialog").close();
@@ -356,7 +394,9 @@ function renderDailyGroups(list, items, emptyMessage) {
     date.textContent = `${month}월 ${day}일`;
     const totals = document.createElement("span");
     totals.className = "day-group-totals";
-    totals.textContent = formatMoney(total(dayItems));
+    const won = totalInCurrency(dayItems, "KRW");
+    const yuan = totalInCurrency(dayItems, "CNY");
+    totals.textContent = [won > 0 ? formatMoney(won, "KRW") : "", yuan > 0 ? formatMoney(yuan, "CNY") : ""].filter(Boolean).join(" · ") || "₩0";
     summary.append(date, totals);
     const dayList = document.createElement("div");
     dayList.className = "day-group-list";
@@ -371,15 +411,21 @@ function renderTodayDialog() {
     .filter((item) => item.date === today)
     .slice()
     .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+  const todayCny = totalInCurrency(todayExpenses, "CNY");
+  const todayKrw = totalInCurrency(todayExpenses, "KRW");
   const dateLabel = `${todayDate.getFullYear()}년 ${todayDate.getMonth() + 1}월 ${todayDate.getDate()}일`;
   $("todayDialogTitle").textContent = `${dateLabel} 지출`;
   $("todayBreakdown").replaceChildren();
-  const card = document.createElement("div");
-  card.className = "breakdown-card";
-  const label = document.createElement("span"); label.textContent = "원화 지출";
-  const value = document.createElement("strong"); value.textContent = formatMoney(total(todayExpenses));
-  card.append(label, value);
-  $("todayBreakdown").append(card);
+  [
+    ["원화 지출", formatMoney(todayKrw, "KRW"), "KRW"],
+    ["위안 지출", formatMoney(todayCny, "CNY"), "CNY"]
+  ].forEach(([labelText, amountText, currency]) => {
+    const card = document.createElement("div");
+    card.className = `breakdown-card ${currency.toLowerCase()}`;
+    const label = document.createElement("span"); label.textContent = labelText;
+    const value = document.createElement("strong"); value.textContent = amountText;
+    card.append(label, value); $("todayBreakdown").append(card);
+  });
   renderHistoryList($("todayHistoryList"), todayExpenses, "오늘은 아직 기록이 없어요.", { allowManage: true });
 }
 
@@ -398,11 +444,12 @@ function renderHistoryList(list, items, emptyMessage, { allowManage = false } = 
     const meta = document.createElement("div"); meta.className = "history-meta";
     const category = document.createElement("span"); category.className = "history-category"; category.textContent = normalizeCategory(item.category);
     const date = document.createElement("span"); date.className = "history-date"; date.textContent = item.date;
-    meta.append(category, date);
+    const currency = document.createElement("span"); currency.className = "record-currency"; currency.textContent = (item.currency || "KRW") === "CNY" ? "위안" : "원화";
+    meta.append(category, currency, date);
     const note = document.createElement("span"); note.className = "history-note"; note.textContent = item.note || normalizeCategory(item.category);
     details.append(meta, note);
     const actions = document.createElement("div"); actions.className = "history-actions";
-    const amount = document.createElement("strong"); amount.className = "history-amount"; amount.textContent = `− ${formatMoney(item.amount)}`;
+    const amount = document.createElement("strong"); amount.className = "history-amount"; amount.textContent = `− ${formatMoney(item.amount, item.currency || "KRW")}`;
     actions.append(amount);
     if (allowManage) {
       const manage = document.createElement("div"); manage.className = "history-manage-actions";
@@ -425,6 +472,7 @@ function openEditDialog(id) {
   activeEditId = String(id);
   $("editAmount").value = item.amount;
   $("editDate").value = item.date;
+  $("editCurrency").value = item.currency === "CNY" ? "CNY" : "KRW";
   const categorySelect = $("editCategory");
   categorySelect.replaceChildren(...CATEGORIES.map((name) => {
     const option = document.createElement("option"); option.value = name; option.textContent = name; return option;
@@ -472,11 +520,6 @@ async function persist() {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!selectedCategory) {
-    $("formMessage").textContent = "카테고리를 선택해 주세요.";
-    showToast("카테고리를 선택해 주세요.");
-    return;
-  }
   const amount = Number($("amount").value);
   if (!Number.isFinite(amount) || amount <= 0) { $("amount").focus(); return; }
   expenses.push({
@@ -485,15 +528,15 @@ form.addEventListener("submit", async (event) => {
     date: dateInput.value || today,
     note: $("note").value.trim(),
     category: selectedCategory,
-    currency: "KRW",
+    currency: selectedCurrency,
     createdAt: Date.now()
   });
-  selectedCategory = null;
   await persist();
   form.reset();
   selectedDate = today;
   dateInput.value = today;
   visibleMonth = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+  setCurrency("KRW");
   updateDateLabel();
   renderCalendar();
   $("formMessage").textContent = "지출 내역을 저장했어요.";
@@ -509,7 +552,7 @@ $("editExpenseForm").addEventListener("submit", async (event) => {
   if (!item || !Number.isFinite(amount) || amount <= 0 || !date) return;
   item.amount = amount;
   item.date = date;
-  item.currency = "KRW";
+  item.currency = $("editCurrency").value === "CNY" ? "CNY" : "KRW";
   item.category = $("editCategory").value;
   item.note = $("editNote").value.trim();
   item.createdAt = Date.now();
@@ -580,7 +623,7 @@ async function syncForUser(user, closeDialog = true) {
   currentUser = user;
   try {
     const cloudRows = (await cloudApi.fetchCloudExpenses(user.id)).map((item) => ({
-      ...item, category: normalizeCategory(item.category), currency: "KRW"
+      ...item, category: normalizeCategory(item.category)
     }));
     const merged = new Map(cloudRows.map((item) => [item.id, item]));
     expenses.forEach((item) => { if (!merged.has(item.id)) merged.set(item.id, item); });
@@ -622,3 +665,4 @@ $("signOutButton").addEventListener("click", async () => {
   $("accountDialog").close();
 });
 
+setCurrency("KRW");
