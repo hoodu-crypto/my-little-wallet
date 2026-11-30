@@ -28,7 +28,17 @@ const LEGACY_CATEGORY_LABELS = {
 };
 const normalizeCategory = (category) => LEGACY_CATEGORY_LABELS[category] || category || "기타";
 const expenses = loadExpenses().map((item) => ({ ...item, category: normalizeCategory(item.category) }));
-let selectedCategory = CATEGORIES[0];
+const PENDING_DELETE_KEY = "myLittleWallet.pendingDeletes.v1";
+function loadPendingDeleteIds() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(PENDING_DELETE_KEY) || "[]");
+    return Array.isArray(ids) ? ids.map(String) : [];
+  } catch { return []; }
+}
+function savePendingDeleteIds(ids) {
+  localStorage.setItem(PENDING_DELETE_KEY, JSON.stringify([...new Set(ids.map(String))]));
+}
+let selectedCategory = null;
 let selectedCurrency = "KRW";
 let currentUser = null;
 let activeMonthKey;
@@ -101,19 +111,13 @@ function chooseCalendarDate(dateKey) {
   renderCalendar();
 }
 
-// Pointer events work consistently for both touch screens and mouse input.
-$("calendarDays").addEventListener("pointerup", (event) => {
-  const dayButton = event.target.closest("button.calendar-day");
-  if (!dayButton) return;
-  event.preventDefault();
-  chooseCalendarDate(dayButton.dataset.date);
-});
-
-// Keep keyboard activation available for users navigating with a keyboard.
+// Handle the completed click for touch, mouse, and keyboard. Closing the calendar
+// on pointerup can make iOS home-screen apps send the following click to a control
+// underneath the calendar, which used to change the selected category by accident.
 $("calendarDays").addEventListener("click", (event) => {
-  if (event.detail !== 0) return;
   const dayButton = event.target.closest("button.calendar-day");
-  if (dayButton) chooseCalendarDate(dayButton.dataset.date);
+  if (!dayButton || !$("calendarDays").contains(dayButton)) return;
+  chooseCalendarDate(dayButton.dataset.date);
 });
 
 function closeCalendar() {
@@ -522,6 +526,11 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const amount = Number($("amount").value);
   if (!Number.isFinite(amount) || amount <= 0) { $("amount").focus(); return; }
+  if (!selectedCategory) {
+    $("formMessage").textContent = "카테고리를 선택해 주세요.";
+    showToast("카테고리를 선택해 주세요.");
+    return;
+  }
   expenses.push({
     id: globalThis.crypto?.randomUUID?.() || String(Date.now() + Math.random()),
     amount,
@@ -533,6 +542,8 @@ form.addEventListener("submit", async (event) => {
   });
   await persist();
   form.reset();
+  selectedCategory = null;
+  renderCategoryPicker();
   selectedDate = today;
   dateInput.value = today;
   visibleMonth = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
@@ -597,15 +608,50 @@ function bindDialogs() {
 }
 
 
+async function removeLatestMistakenRent() {
+  const currentMonth = today.slice(0, 7);
+  const mistaken = expenses
+    .filter((item) => item.date?.slice(0, 7) === currentMonth
+      && Number(item.amount) === 900000
+      && normalizeCategory(item.category) === "월세")
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))[0];
+  if (!mistaken) return;
+
+  const index = expenses.findIndex((item) => String(item.id) === String(mistaken.id));
+  if (index < 0) return;
+  expenses.splice(index, 1);
+  const pending = loadPendingDeleteIds();
+  pending.push(String(mistaken.id));
+  savePendingDeleteIds(pending);
+  saveExpenses(expenses);
+  render();
+
+  if (currentUser) {
+    try {
+      await cloudReady;
+      await cloudApi.deleteCloudExpense(mistaken.id, currentUser.id);
+      savePendingDeleteIds(loadPendingDeleteIds().filter((id) => id !== String(mistaken.id)));
+      showToast("잘못 입력한 월세 900,000원을 삭제했어요.");
+    } catch (error) {
+      console.error("Cloud deletion queued for retry.", error);
+      showToast("기록은 삭제했어요. 네트워크가 연결되면 클라우드에서도 삭제돼요.");
+    }
+  } else {
+    showToast("잘못 입력한 월세 900,000원을 삭제했어요.");
+  }
+}
+
 async function restoreSession() {
   try {
     if (!(await cloudReady)) {
       $("accountButton").disabled = true;
       $("accountButton").textContent = "연결 오류";
+      await removeLatestMistakenRent();
       return;
     }
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) await syncForUser(session.user, false);
+    await removeLatestMistakenRent();
     supabase.auth.onAuthStateChange((_event, sessionState) => {
       if (sessionState?.user) syncForUser(sessionState.user, false);
       else {
@@ -625,8 +671,21 @@ async function syncForUser(user, closeDialog = true) {
     const cloudRows = (await cloudApi.fetchCloudExpenses(user.id)).map((item) => ({
       ...item, category: normalizeCategory(item.category)
     }));
-    const merged = new Map(cloudRows.map((item) => [item.id, item]));
-    expenses.forEach((item) => { if (!merged.has(item.id)) merged.set(item.id, item); });
+    let pendingIds = loadPendingDeleteIds();
+    const pendingSet = new Set(pendingIds);
+    const failedDeletes = [];
+    for (const id of pendingIds) {
+      try { await cloudApi.deleteCloudExpense(id, user.id); }
+      catch (error) { failedDeletes.push(id); console.warn("Cloud deletion remains queued.", error); }
+    }
+    pendingIds = failedDeletes;
+    savePendingDeleteIds(pendingIds);
+    const merged = new Map(cloudRows
+      .filter((item) => !pendingSet.has(String(item.id)))
+      .map((item) => [String(item.id), item]));
+    expenses
+      .filter((item) => !pendingSet.has(String(item.id)))
+      .forEach((item) => { if (!merged.has(String(item.id))) merged.set(String(item.id), item); });
     expenses.splice(0, expenses.length, ...merged.values());
     saveExpenses(expenses);
     await cloudApi.uploadCloudExpenses(expenses, user.id);
