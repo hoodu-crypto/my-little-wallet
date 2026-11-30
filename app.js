@@ -613,7 +613,7 @@ async function removeLatestMistakenRent() {
   const mistaken = expenses
     .filter((item) => item.date?.slice(0, 7) === currentMonth
       && Number(item.amount) === 900000
-      && normalizeCategory(item.category) === "월세")
+      && (item.currency || "KRW") === "KRW")
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))[0];
   if (!mistaken) return;
 
@@ -687,6 +687,10 @@ async function syncForUser(user, closeDialog = true) {
       .filter((item) => !pendingSet.has(String(item.id)))
       .forEach((item) => { if (!merged.has(String(item.id))) merged.set(String(item.id), item); });
     expenses.splice(0, expenses.length, ...merged.values());
+    // Remove the accidental 900,000 KRW rent row before uploading the merged
+    // list. This also catches a stale phone copy after the row was deleted on
+    // another device, even if that device no longer has a 월세 category label.
+    await removeLatestMistakenRent();
     saveExpenses(expenses);
     await cloudApi.uploadCloudExpenses(expenses, user.id);
     $("accountButton").textContent = "로그인됨";
