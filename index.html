@@ -37,11 +37,8 @@
           <label class="field amount-field">
             <span>지출 금액</span>
             <div class="amount-input-wrap">
-              <div class="currency-switch" role="group" aria-label="지출 통화 선택">
-                <button class="currency-choice selected" id="krwChoice" type="button" aria-pressed="true">원화</button>
-                <button class="currency-choice" id="cnyChoice" type="button" aria-pressed="false">위안</button>
-              </div>
-              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="금액 입력" required>
+              <span class="currency-prefix" aria-hidden="true">₩</span>
+              <input id="amount" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="원화 금액 입력" required>
             </div>
           </label>
           <div class="field date-field">
@@ -152,9 +149,6 @@
     <form id="editExpenseForm" class="edit-form">
       <label class="field"><span>금액</span><input id="editAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
       <label class="field"><span>날짜</span><input id="editDate" type="date" required></label>
-      <label class="field"><span>통화</span>
-        <select id="editCurrency"><option value="KRW">원화</option><option value="CNY">위안</option></select>
-      </label>
       <label class="field"><span>카테고리</span><select id="editCategory" required></select></label>
       <label class="field edit-note-field"><span>메모 (선택)</span><input id="editNote" type="text" maxlength="50" placeholder="예: 점심, 문구류"></label>
       <div class="edit-form-actions">
